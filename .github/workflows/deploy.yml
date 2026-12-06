@@ -36,7 +36,12 @@ jobs:
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test
       - run: python manage.py collectstatic --noinput
-      - run: bash -n deploy/remote-deploy.sh
+      - name: Validate deployment scripts
+        run: |
+          bash -n deploy/bootstrap.sh
+          bash -n deploy/remote-deploy.sh
+          bash -n deploy/web-server.sh
+          bash deploy/tests/test-web-server.sh
 
   deploy:
     needs: test

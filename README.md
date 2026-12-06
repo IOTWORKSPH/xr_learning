@@ -50,7 +50,7 @@ Repository: https://github.com/IOTWORKSPH/xr_learning
 
 ## Automatic Ubuntu deployment
 
-GitHub Actions checks pushes and pull requests. Pushes to `main` can deploy to **https://immersive.ptcsibugay.online/** after the one-time server, SSH secrets, DNS, and TLS setup in [deploy/README.md](deploy/README.md). Set repository variable `DEPLOY_ENABLED=true` only when that setup is complete. Production uses Gunicorn, Nginx, systemd, and persistent storage outside the code releases.
+GitHub Actions checks pushes and pull requests. Pushes to `main` can deploy to **https://immersive.ptcsibugay.online/** after the one-time server, SSH secrets, DNS, and TLS setup in [deploy/README.md](deploy/README.md). Set repository variable `DEPLOY_ENABLED=true` only when that setup is complete. Production uses Gunicorn, systemd, persistent storage, and the server's actual public web server: **Apache on the current server**. The guide includes Apache/Nginx paths, certificate renewal, partial setup recovery, and a Windows-safe bundle command for new servers.
 
 ## Structure
 

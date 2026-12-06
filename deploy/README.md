@@ -1,159 +1,257 @@
-# Ubuntu deployment · immersive.ptcsibugay.online
+# Deploy XR Learning to Ubuntu
 
-## This server: Apache is the public web server
+These instructions target Ubuntu 24.04 and Python 3.12. The default domain is `immersive.ptcsibugay.online`, application directory `/srv/xr_learning`, account `xrdeploy`, service `xr-learning.service`, and Gunicorn address `127.0.0.1:8011`.
 
-Inspection of the existing server confirmed that Apache serves public ports 80/443 and hosts other applications. For this server, use the domain-specific Apache templates in `deploy/apache/` instead of the Nginx templates below. Gunicorn, systemd, shared storage, and GitHub Actions are unchanged. Do not stop Apache or replace its other sites.
+**Current server:** Apache handles public HTTP/HTTPS. Nginx also runs on this machine for other applications. Use the Apache path here. A successful `nginx -t` does not mean public traffic reaches Nginx.
 
-If the XR Learning Nginx site was enabled, unlink only `/etc/nginx/sites-enabled/xr-learning`, validate Nginx, then reload it. Leave other Nginx configuration intact. Install `apache/immersive-http.conf` as `/etc/apache2/sites-available/xr-learning-http.conf`, create `/var/www/xr-learning-acme/.well-known/acme-challenge`, enable `rewrite`, and enable that site. Run `apache2ctl configtest` before reloading Apache.
+## 1. Inspect a new server before installing anything
 
-Request the certificate using `sudo certbot certonly --webroot -w /var/www/xr-learning-acme -d immersive.ptcsibugay.online`. This serves challenges as files through Apache, avoiding application redirects. After issuance, install `apache/immersive-https.conf` as `/etc/apache2/sites-available/xr-learning-https.conf`, enable modules `ssl proxy proxy_http headers`, enable the HTTPS site, validate Apache, and reload. Verify `/health/` and `/static/css/site.css` over public HTTPS. Add a Certbot deploy hook to reload Apache after renewals, then test renewal with `sudo certbot renew --dry-run`.
-
-The DNS AAAA address was confirmed to belong to the Ubuntu server. The observed challenge failure was caused by configuring Nginx while Apache handled the request; removing the AAAA record is not the first fix for this server.
-
-The original Nginx setup below remains an alternative for servers where Nginx directly handles public HTTP/HTTPS. Do not run `bootstrap.sh` on this partially provisioned server; it intentionally refuses existing installations.
-
-## Deployment flow
-
-Pushes to `main` run Django checks, migration drift detection, tests, static-file collection, and a shell syntax check on GitHub Actions. If repository variable `DEPLOY_ENABLED` is `true`, a successful run uploads the exact commit over SSH to Ubuntu. Pull requests run checks without deploying. You can also run the workflow manually on `main`.
-
-The server uses `/srv/xr_learning/releases/<commit>-<run>-<attempt>` and an atomic `current` symlink. Each release has its own virtual environment. SQLite, uploaded media, backups, and `.env` stay in `/srv/xr_learning/shared/`, outside all releases. Gunicorn listens on loopback port **8011**; Nginx serves static files and proxies the application. Certbot configures TLS on the supplied domain.
-
-Deployment is initially disabled until server provisioning, secrets, DNS, and HTTPS are ready. Never open port 8011 to the internet.
-
-## 1. Verify server access and DNS
-
-From your own computer:
-
-```powershell
-ssh rpalvarez@ptcsibugay.online
-```
-
-Confirm the Ubuntu version with `cat /etc/os-release`. The commands below target **Ubuntu 24.04 with Python 3.12**. Adapt package installation for other versions instead of replacing the system Python. Check for existing sites/services before making changes. Port 8011 and the `xr-learning` names must be free.
-
-Set the `immersive` DNS **A record** to the public IP that actually routes to this server. Remove stale AAAA records if IPv6 is not configured. With a router, forward TCP 22 to SSH and TCP 80/443 to Nginx. If using a CDN or tunnel, configure its routing and TLS separately; this template assumes Nginx is the public HTTPS endpoint. DNS and SSH must be reachable from GitHub-hosted runners, not just from the local network.
-
-## 2. One-time server provisioning
-
-For this initial handoff, `bootstrap.sh`, templates, a release bundle, and a deployment public key can be uploaded together to `~/xr-learning-deploy`. If that prepared folder is present, run `sudo bash ~/xr-learning-deploy/bootstrap.sh` instead of manually repeating sections 2–4. It refuses to overwrite an existing XR Learning installation, generates a production Django secret on the server, installs the first release, and adds the Nginx site. Then run Certbot as shown in section 4 and configure GitHub secrets in section 5. This script leaves other Nginx sites in place. If it fails partway through, inspect the changes before rerunning; it deliberately does not undo administrator changes automatically.
-
-On Ubuntu, as an administrator:
+In the Ubuntu SSH terminal:
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y python3.12 python3.12-venv nginx certbot python3-certbot-nginx curl rsync
-sudo useradd --create-home --shell /bin/bash --gid www-data xrdeploy
-sudo install -d -o xrdeploy -g www-data -m 0750 /srv/xr_learning
-sudo install -d -o xrdeploy -g www-data -m 0750 /srv/xr_learning/{releases,incoming,shared}
-sudo install -d -o xrdeploy -g www-data -m 0750 /srv/xr_learning/shared/{media,backups}
-sudo install -d -o xrdeploy -g www-data -m 0700 /home/xrdeploy/.ssh
+cat /etc/os-release
+python3 --version
+sudo ss -ltnp '( sport = :80 or sport = :443 or sport = :8011 )'
+sudo systemctl is-active apache2 nginx
 ```
 
-If `xrdeploy` already exists, inspect it rather than recreating it. This account should be dedicated to this application. The service runs as this user with `www-data` group access to static files.
+An inactive or missing service may return a nonzero exit code; that is information, not a setup failure. Read the process names in `ss` to identify which server actually owns ports 80/443, on both IPv4 and IPv6. Do not stop another site's web server or install a competing listener. If Apache and Nginx split the public listeners, or a tunnel/CDN terminates TLS, map that routing before using these templates.
 
-## 3. Dedicated GitHub Actions SSH key
+Check existing installation state:
 
-Generate a **new deployment-only key**, separate from your personal SSH key, on your trusted computer:
+```bash
+sudo ls -ld /srv/xr_learning
+id xrdeploy
+sudo systemctl status xr-learning.service --no-pager
+```
+
+Missing files/accounts are expected on a fresh machine. If any XR Learning components already exist, use **Partial setup recovery** below. Do not rerun bootstrap or overwrite `.env`/SSH keys blindly.
+
+For a different domain, first update both Apache templates, the Nginx template, `production.env.example`, the health-check Host header in `remote-deploy.sh`, and the public URLs in `.github/workflows/deploy.yml`. Commit those changes before preparing the bundle. The paths/account/port are shared configuration across these files; changing them requires updating the service and scripts together. This procedure provisions one XR Learning instance per server.
+
+## 2. Prepare DNS and SSH
+
+Point the domain's A record to this server's reachable public IPv4 address. If an AAAA record exists, its IPv6 address must reach the same application and challenge route. Compare it with `ip -6 address show scope global`. Remove an AAAA record only when IPv6 is intentionally unsupported, not merely because certificate validation reports an IPv6 address.
+
+Allow HTTP/HTTPS TCP 80/443 and SSH through the server firewall/router as needed. DNS, HTTPS, and the SSH hostname must work from GitHub-hosted runners outside your local network. Do not expose Gunicorn port 8011. For migrations to another server, plan the DNS cutover and move application data deliberately; these instructions do not migrate an existing database or uploads.
+
+Generate a dedicated automation key in **local Windows PowerShell** (once per destination):
 
 ```powershell
 ssh-keygen -t ed25519 -C "xr-learning-github-actions" -f "$env:USERPROFILE/.ssh/xr_learning_actions"
 ```
 
-Use an empty passphrase for this dedicated automation key. Keep it outside the repository. Add its `.pub` contents as a single line to `/home/xrdeploy/.ssh/authorized_keys` on the server, prefixed with `restrict ` to disable forwarding and PTY while preserving noninteractive command and SCP access. Then set ownership and permissions:
+Use an empty passphrase for this automation key. Do not overwrite an existing key. The private key goes into GitHub's `DEPLOY_SSH_KEY`; its matching `.pub` goes to the server. Keep personal login keys separate.
 
-For the prepared initial handoff on this computer, the dedicated key is already generated in `.tmp/xr_learning_actions` (private) and `.tmp/xr_learning_actions.pub` (public), both ignored by Git. A verified known_hosts entry is saved in `.tmp/xr_learning_known_hosts`. Only the public key is uploaded with the bootstrap files. Use these existing files for the GitHub secrets instead of generating a second key. Move the private key to your secure SSH-key storage after completing setup; do not delete it before saving the GitHub secret.
+For the original server, the matching private/public pair was generated in `.tmp/xr_learning_actions` and `.tmp/xr_learning_actions.pub`. Continue using that pair for this server. Generating another key does not update an already installed public key.
 
-```bash
-sudo chown xrdeploy:www-data /home/xrdeploy/.ssh/authorized_keys
-sudo chmod 600 /home/xrdeploy/.ssh/authorized_keys
-```
+## 3. Prepare and upload one committed bundle
 
-Allow only this service restart through sudo:
-
-```bash
-echo 'xrdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart xr-learning.service' | sudo tee /etc/sudoers.d/xr-learning
-sudo chmod 440 /etc/sudoers.d/xr-learning
-sudo visudo -cf /etc/sudoers.d/xr-learning
-```
-
-The deployment key grants execution as the application user. Protect edits to workflows and deployment code, and restrict pushes to `main` appropriately.
-
-## 4. Install configuration files
-
-From your computer, copy the tracked deployment templates to your admin account:
+From the project folder in **local Windows PowerShell**, after committing your changes:
 
 ```powershell
-scp -r deploy rpalvarez@ptcsibugay.online:~/xr-learning-deploy
+.\.venv\Scripts\python.exe deploy/prepare_bundle.py --public-key "$env:USERPROFILE/.ssh/xr_learning_actions.pub" --output .tmp/xr-learning-deploy
 ```
 
-On Ubuntu:
+For the original `.tmp` key, use `--public-key .tmp/xr_learning_actions.pub` instead. The output folder must be new or empty. If it already contains an earlier bundle, choose another output name. The command packages the exact committed source, setup templates, a matching release ID, and only the public key. It writes the release ID as LF bytes, avoiding Windows CRLF errors. It refuses a dirty working tree and does not include untracked `.env`, database, virtual environment, or private keys.
 
-```bash
-sudo install -o xrdeploy -g www-data -m 0600 ~/xr-learning-deploy/production.env.example /srv/xr_learning/shared/.env
-sudo -u xrdeploy nano /srv/xr_learning/shared/.env
+Upload to an **unused staging folder** on the destination. For the current server, the original staging folder is `~/xr-learning-deploy`. For a fresh deployment, this PowerShell command creates the same name from the prepared local folder; replace the admin login/hostname for another server:
+
+```powershell
+scp -r .tmp/xr-learning-deploy rpalvarez@ptcsibugay.online:~/
 ```
 
-Replace `DJANGO_SECRET_KEY` with a long random secret (generate using `python3 -c 'import secrets; print(secrets.token_urlsafe(64))'`). Keep database and media paths from the template. Add Google credentials if ready, with production callback URI `https://immersive.ptcsibugay.online/accounts/google/login/callback/`. Never paste secrets into workflow YAML or commit them.
+Avoid copying a folder onto an existing folder of the same name: SCP may nest directories. If staging already exists, use a new local folder name and its corresponding remote path. Do not upload the private key.
 
-Configure real SMTP and `ACCOUNT_EMAIL_VERIFICATION=mandatory` before public registration. The template's console email backend and no verification are pilot settings, not working email delivery. Allauth's fallback rate-limit cache is process-local; use a shared cache before scaling workers or relying on rate limiting for a public launch.
+## 4. Fresh installation only
+
+In **Ubuntu**, run the prepared script:
 
 ```bash
-sudo install -m 0644 ~/xr-learning-deploy/systemd/xr-learning.service /etc/systemd/system/xr-learning.service
-sudo systemctl daemon-reload
-sudo systemctl enable xr-learning.service
-sudo install -m 0644 ~/xr-learning-deploy/nginx/immersive.conf /etc/nginx/sites-available/xr-learning
-sudo ln -s /etc/nginx/sites-available/xr-learning /etc/nginx/sites-enabled/xr-learning
+sudo bash ~/xr-learning-deploy/bootstrap.sh
+```
+
+The script detects the public web server before installing packages. It uses Apache if Apache owns public ports, Nginx if Nginx owns them, or Nginx on an otherwise unused server. Unknown or mixed public listeners cause it to stop for inspection. It refuses an existing XR Learning installation, account, occupied app port, or invalid bundle before provisioning.
+
+It creates the account/storage, installs the matching public key, grants only the service-restart sudo command, generates a Django secret on the server, installs the systemd unit, deploys the initial release, and creates the selected web server's HTTP site. It preserves other sites. It does not request a certificate automatically or accept certificate-provider terms for you.
+
+If setup fails partway, inspect the failure and continue only the missing steps below. Bootstrap intentionally does not delete partial state or undo administrator changes. Do not delete the application directory to force a retry.
+
+## 5A. Apache: certificate, HTTPS, and renewal
+
+This is the path for the current `ptcsibugay.online` server. **Do not use `certbot --nginx` when Apache handles the requests.**
+
+If bootstrap already enabled the Apache HTTP site, skip directly to the challenge probe. Otherwise, run these commands individually in Ubuntu:
+
+```bash
+sudo mkdir -p /var/www/xr-learning-acme/.well-known/acme-challenge
+sudo install -m 0644 ~/xr-learning-deploy/apache/immersive-http.conf /etc/apache2/sites-available/xr-learning-http.conf
+sudo a2enmod rewrite
+sudo a2ensite xr-learning-http.conf
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
+
+Reload only if the configuration test succeeds. The HTTP virtual host serves `/.well-known/acme-challenge/` directly as files and redirects other requests to HTTPS. This keeps certificate validation out of Django and avoids the old fallback-site redirect/400 error.
+
+Create a harmless probe:
+
+```bash
+echo xr-learning-acme-ok | sudo tee /var/www/xr-learning-acme/.well-known/acme-challenge/probe
+```
+
+From a computer outside the server, open `http://immersive.ptcsibugay.online/.well-known/acme-challenge/probe`. It must return `xr-learning-acme-ok` directly, without redirecting to HTTPS. Test IPv4 and IPv6 separately when both DNS records exist. A server calling its own public IPv4 may fail due to router hairpin routing; an external check is the relevant result.
+
+Request the certificate in Ubuntu:
+
+```bash
+sudo certbot certonly --webroot -w /var/www/xr-learning-acme -d immersive.ptcsibugay.online
+```
+
+After issuance succeeds, activate HTTPS (certificate files must exist first):
+
+```bash
+sudo a2enmod ssl proxy proxy_http headers
+sudo install -m 0644 ~/xr-learning-deploy/apache/immersive-https.conf /etc/apache2/sites-available/xr-learning-https.conf
+sudo a2ensite xr-learning-https.conf
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+```
+
+Install a renewal deploy hook so Apache loads renewed certificates:
+
+```bash
+sudo install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
+printf '%s\n' '#!/bin/sh' '/usr/sbin/apache2ctl configtest && /usr/bin/systemctl reload apache2' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/xr-learning-apache >/dev/null
+sudo chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/xr-learning-apache
+sudo /etc/letsencrypt/renewal-hooks/deploy/xr-learning-apache
+sudo certbot renew --cert-name immersive.ptcsibugay.online --dry-run
+```
+
+Verify the existing Certbot scheduler is enabled (`systemctl list-timers --all` and/or `/etc/cron.d/certbot`). Snap installations may use a snap-specific timer. Use the existing Certbot installation rather than mixing apt and snap. The dry run checks renewal; the explicit hook command checks the reload separately.
+
+If the earlier incorrect XR Learning Nginx site is still enabled, unlink **only that site's symlink** and validate/reload Nginx. Do not stop Nginx or modify its other sites:
+
+```bash
+sudo test ! -L /etc/nginx/sites-enabled/xr-learning || sudo unlink /etc/nginx/sites-enabled/xr-learning
 sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-Do not overwrite another site's Nginx configuration. This adds a domain-specific virtual host. Gunicorn will not start successfully until the first code release exists.
+## 5B. Nginx: only when Nginx owns public HTTP/HTTPS
 
-Once DNS reaches this Nginx and TCP 80/443 are open:
+Skip this section on the current server. Bootstrap installs the HTTP proxy site on a fresh Nginx destination. Then request/install TLS through the matching plugin:
 
 ```bash
+sudo nginx -t
 sudo certbot --nginx -d immersive.ptcsibugay.online --redirect
-sudo certbot renew --dry-run
+sudo certbot renew --cert-name immersive.ptcsibugay.online --dry-run
 ```
 
-Certbot adds the HTTPS listener and HTTP redirect to the site. Keep `X-Forwarded-Proto $scheme` in the HTTPS proxy block. Django trusts that header only because Gunicorn is bound to loopback. If TLS terminates at a different proxy, review the header and certificate setup rather than copying it unchanged.
+The plugin configures Nginx's certificate installation/renewal reload. Do not use Apache's webroot templates on an Nginx destination. If certificate issuance fails, inspect which process serves the domain on each IP family before retrying.
 
-## 5. Configure GitHub secrets and enable deployment
-
-In repository **Settings → Secrets and variables → Actions**, add these secrets (or add them to the `production` environment):
-
-| Secret | Value |
-| --- | --- |
-| `DEPLOY_HOST` | The reachable SSH hostname, normally `ptcsibugay.online` |
-| `DEPLOY_PORT` | `22` |
-| `DEPLOY_USER` | `xrdeploy` |
-| `DEPLOY_SSH_KEY` | Entire private deployment key, including BEGIN/END lines |
-| `DEPLOY_KNOWN_HOSTS` | Verified OpenSSH known_hosts entry for the deployment hostname and port |
-
-Obtain the host key fingerprint directly from the server console or an already trusted SSH connection:
+## 6. Verify before enabling automatic deployment
 
 ```bash
-sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-```
-
-Collect a candidate entry from your computer with `ssh-keyscan -t ed25519 ptcsibugay.online`, compare its fingerprint to the trusted value, then store the verified entry as `DEPLOY_KNOWN_HOSTS`. For custom ports, use `ssh-keyscan -p PORT`. Do not disable host checking or blindly trust a scan performed in CI.
-
-Add a **repository variable** `DEPLOY_ENABLED` with value `true` after completing setup. The `production` environment can restrict deployment to `main`; do not configure required manual approvals if you want fully automatic deployment.
-
-Push to `main` or open **Actions → Test and deploy XR Learning → Run workflow** on `main`. Repository source is uploaded from the runner; the server does not need a GitHub token or a GitHub deploy key to clone private repositories.
-
-## 6. Verify and operate
-
-```bash
-sudo systemctl status xr-learning.service
-sudo journalctl -u xr-learning.service -n 100 --no-pager
+sudo systemctl status xr-learning.service --no-pager
 curl --fail https://immersive.ptcsibugay.online/health/
-sudo -u xrdeploy /srv/xr_learning/current/.venv/bin/python /srv/xr_learning/current/manage.py createsuperuser
+curl --fail --head https://immersive.ptcsibugay.online/static/css/site.css
 ```
 
-The health response should be `{"status":"ok"}`. Deployment runs a database backup, migrations, and static collection before switching code. It automatically switches back to the previous code if service restart or the loopback health check fails. **It does not reverse database migrations.** Use backward-compatible migrations while the previous release is serving requests; for destructive migrations, plan maintenance and restoration explicitly. A first-deploy failure has no previous release to restore.
+Expect the health response `{"status":"ok"}` and HTTP 200 for the stylesheet. Certificate issuance alone does not mean the HTTPS app site is enabled. Open the landing page and test registration/login and role selection. Google login needs production credentials and this registered callback: `https://immersive.ptcsibugay.online/accounts/google/login/callback/`.
 
-Release directories and backups are retained. Monitor disk usage and establish a retention policy after successful deployments. SQLite is appropriate for a small initial deployment; choose PostgreSQL and a separate backup policy as concurrency and data volume grow. Media remains inaccessible through Nginx until validation and access controls are built.
+The pilot environment prints emails to the service console and disables verification. Before public registration, configure SMTP and `ACCOUNT_EMAIL_VERIFICATION=mandatory` in `/srv/xr_learning/shared/.env`, then restart the app. Use shared rate-limit caching before depending on rate limits across multiple workers. Keep real secrets out of Git. HSTS preload guidance is expected: the app starts with one-hour HSTS and is not submitted for preload.
 
-Changing tracked Nginx/systemd templates does not automatically replace root-owned server configuration. Apply those changes as an administrator, validate Nginx, and reload the relevant service.
+## 7. Configure GitHub Actions for this destination
 
-The deployment check reports HSTS preload guidance as a warning: HSTS starts at one hour, applies to this hostname and its subdomains, and is not submitted for browser preload. Increase its duration after HTTPS is stable.
+Under repository **Settings > Secrets and variables > Actions**, add or update:
+
+| Secret | Contents |
+| --- | --- |
+| `DEPLOY_HOST` | Reachable SSH hostname, e.g. `ptcsibugay.online` |
+| `DEPLOY_PORT` | SSH port, e.g. `22` |
+| `DEPLOY_USER` | `xrdeploy` |
+| `DEPLOY_SSH_KEY` | Entire matching private key, including BEGIN/END lines; not its path |
+| `DEPLOY_KNOWN_HOSTS` | Verified OpenSSH host entry for this hostname and port; not its path |
+
+Verify the server's host fingerprint through a trusted connection (`sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`). Compare a candidate entry from `ssh-keyscan -t ed25519 HOST` before storing it; for a different port, use `ssh-keyscan -p PORT -t ed25519 HOST`. Never disable host checking or reuse the previous server's host entry without verification.
+
+To copy the current server's original key to GitHub from **local PowerShell**:
+
+```powershell
+Get-Content -Raw .tmp/xr_learning_actions | Set-Clipboard
+```
+
+Paste into the secret field, never chat. Repeat for `.tmp/xr_learning_known_hosts`, or use the verified host entry for the new server. Clear the clipboard with `Set-Clipboard -Value ""` afterward. Keep the private key in secure local storage.
+
+Once external HTTPS and SSH are ready, set **repository variable** `DEPLOY_ENABLED=true`. This is a variable, not a secret. Push to `main` or run **Actions > Test and deploy XR Learning > Run workflow** on `main`. The `production` environment can restrict branches; required manual reviewers would make deployments wait for approval.
+
+Each push runs dependency checks, migration drift detection, Django tests, static collection, and deployment-script checks before uploading the exact commit. PRs only run checks. The server does not need a GitHub clone token. This workflow targets one destination; disable deployment before changing secrets during a migration.
+
+## Partial setup recovery
+
+Use only the missing steps after inspecting files/account/service status. Keep the existing account, public key, Django secret, and data. Do not rerun `useradd`, replace an installed `.env`, or rerun a release ID whose directory already exists.
+
+If only the account/storage exist, finish the key and sudo rule:
+
+```bash
+sudo install -d -o xrdeploy -g www-data -m 0700 /home/xrdeploy/.ssh
+```
+
+If `authorized_keys` is absent, install the prepared public key:
+
+```bash
+{ printf 'restrict '; cat ~/xr-learning-deploy/xr_learning_actions.pub; } | sudo tee /home/xrdeploy/.ssh/authorized_keys >/dev/null
+sudo chown xrdeploy:www-data /home/xrdeploy/.ssh/authorized_keys
+sudo chmod 0600 /home/xrdeploy/.ssh/authorized_keys
+```
+
+If it already exists, verify whether the required key is present rather than overwriting it. `authorized_keys` is a file to populate, not a command to execute.
+
+```bash
+echo 'xrdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart xr-learning.service' | sudo tee /etc/sudoers.d/xr-learning >/dev/null
+sudo chmod 0440 /etc/sudoers.d/xr-learning
+sudo visudo -cf /etc/sudoers.d/xr-learning
+```
+
+Create `.env` only if absent, then replace only the placeholder secret. Existing real secrets are retained:
+
+```bash
+sudo test -e /srv/xr_learning/shared/.env || sudo install -o xrdeploy -g www-data -m 0600 ~/xr-learning-deploy/production.env.example /srv/xr_learning/shared/.env
+sudo python3 -c 'from pathlib import Path; import secrets; p=Path("/srv/xr_learning/shared/.env"); p.write_text(p.read_text().replace("REPLACE_WITH_A_LONG_RANDOM_SECRET", secrets.token_urlsafe(64)))'
+```
+
+Install the service and deploy the initial committed bundle:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y python3.12-venv curl
+sudo install -m 0644 ~/xr-learning-deploy/systemd/xr-learning.service /etc/systemd/system/xr-learning.service
+sudo systemctl daemon-reload
+sudo systemctl enable xr-learning.service
+RELEASE_ID=$(tr -d '\r\n' < ~/xr-learning-deploy/release-id)
+sudo install -o xrdeploy -g www-data -m 0640 ~/xr-learning-deploy/release.tar.gz "/srv/xr_learning/incoming/${RELEASE_ID}.tar.gz"
+sudo -u xrdeploy bash -s -- "$RELEASE_ID" < ~/xr-learning-deploy/remote-deploy.sh
+```
+
+If a failed attempt already created that release directory, preserve it for diagnosis and use a new numeric attempt suffix, such as `-0-2`, for both the uploaded archive filename and script argument. Do not delete the current release or database. Once the app's loopback health check succeeds, continue with the correct web server section above.
+
+## Operations and troubleshooting
+
+| Symptom | Check / resolution |
+| --- | --- |
+| `Invalid release ID` | Use the bundle helper and `tr -d '\r\n'`; Windows text output previously added a hidden carriage return. |
+| ACME challenge redirects or returns 400 | Check the actual listener process and domain virtual host on IPv4/IPv6. On this server, Apache handled requests while Certbot edited Nginx. |
+| Certbot succeeds but the site is wrong | Install/enable the domain's HTTPS virtual host and reload the correct web server after configtest. |
+| Public health fails but Gunicorn works | Inspect TLS, DNS, proxy routing, Host header, and `X-Forwarded-Proto`; do not disable Django HTTPS security. |
+| First loopback connection refused, followed by `status: ok` | Normal startup retry; the final result is what matters. |
+| SSH authentication fails | GitHub's private key must match `xrdeploy`'s public key. Check ownership, 0700 `.ssh`, 0600 `authorized_keys`, and host trust. |
+| Automatic deployment is skipped | Set repository variable `DEPLOY_ENABLED=true` after readiness checks and run on `main`. |
+
+Use `sudo journalctl -u xr-learning.service -n 100 --no-pager` for app logs. Create a staff account with `sudo -u xrdeploy /srv/xr_learning/current/.venv/bin/python /srv/xr_learning/current/manage.py createsuperuser`.
+
+Database/media/secrets live in `shared/`, outside releases. Before migrations, deployment makes a consistent SQLite backup. After migrations/static collection, it switches the `current` symlink, restarts Gunicorn, and checks loopback health. It restores the previous code if startup fails, but **never reverses database migrations**. Use backward-compatible migrations; plan downtime/restoration for destructive changes. First deployment has no prior release. A failed external HTTPS check reports failure but does not automatically revert an otherwise healthy app release.
+
+Monitor disk usage and define retention for releases, backups, and incoming archives. SQLite is for a small initial deployment; plan PostgreSQL when concurrent usage grows. Media stays blocked until upload validation/access controls are implemented.
+
+Root-owned Apache/Nginx/systemd files are not replaced on normal code pushes. Apply infrastructure-template changes separately as administrator, validate, and reload. Server migrations require database/media transfer and fresh secrets/host verification; a code bundle alone does not transfer users or lessons.
