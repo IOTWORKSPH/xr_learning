@@ -13,4 +13,8 @@ if select_web_server 'LISTEN *:80 users:(("caddy",pid=1))' >/dev/null 2>&1; then
     echo 'Unknown public listeners must fail.' >&2
     exit 1
 fi
+if select_web_server $'LISTEN *:80 users:(("apache2",pid=1))\nLISTEN [::]:443 users:(("caddy",pid=2))' >/dev/null 2>&1; then
+    echo 'A recognized listener must not hide an unknown listener.' >&2
+    exit 1
+fi
 echo 'Web-server selection checks passed.'

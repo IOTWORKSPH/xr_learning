@@ -42,6 +42,7 @@ jobs:
           bash -n deploy/remote-deploy.sh
           bash -n deploy/web-server.sh
           bash deploy/tests/test-web-server.sh
+          python deploy/tests/test-prepare-bundle.py
 
   deploy:
     needs: test
