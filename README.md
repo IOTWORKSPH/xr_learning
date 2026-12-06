@@ -48,6 +48,10 @@ Set `DJANGO_SECRET_KEY` in `.env` to a unique random value before running Django
 
 Repository: https://github.com/IOTWORKSPH/xr_learning
 
+## Automatic Ubuntu deployment
+
+GitHub Actions checks pushes and pull requests. Pushes to `main` can deploy to **https://immersive.ptcsibugay.online/** after the one-time server, SSH secrets, DNS, and TLS setup in [deploy/README.md](deploy/README.md). Set repository variable `DEPLOY_ENABLED=true` only when that setup is complete. Production uses Gunicorn, Nginx, systemd, and persistent storage outside the code releases.
+
 ## Structure
 
 ```text

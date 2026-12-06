@@ -1,0 +1,23 @@
+[Unit]
+Description=XR Learning Gunicorn
+After=network.target
+
+[Service]
+User=xrdeploy
+Group=www-data
+WorkingDirectory=/srv/xr_learning/current
+EnvironmentFile=/srv/xr_learning/shared/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/xr_learning/current/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8011 --workers 2 --timeout 60 --access-logfile - --error-logfile -
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/xr_learning/shared
+
+[Install]
+WantedBy=multi-user.target
