@@ -6,7 +6,7 @@ source_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 base=/srv/xr_learning
 test -s "$source_dir/xr_learning_actions.pub" || { echo 'Missing deployment public key.' >&2; exit 1; }
 test -s "$source_dir/release-id" || { echo 'Missing initial release ID.' >&2; exit 1; }
-release_id="$(cat "$source_dir/release-id")"
+release_id="$(tr -d '\r\n' < "$source_dir/release-id")"
 [[ "$release_id" =~ ^[a-f0-9]{40}-[0-9]+-[0-9]+$ ]]
 test -s "$source_dir/release.tar.gz"
 if test -e /etc/nginx/sites-available/xr-learning || test -e /etc/systemd/system/xr-learning.service || test -e "$base"; then
