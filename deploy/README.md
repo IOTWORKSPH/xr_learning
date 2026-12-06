@@ -1,5 +1,17 @@
 # Ubuntu deployment · immersive.ptcsibugay.online
 
+## This server: Apache is the public web server
+
+Inspection of the existing server confirmed that Apache serves public ports 80/443 and hosts other applications. For this server, use the domain-specific Apache templates in `deploy/apache/` instead of the Nginx templates below. Gunicorn, systemd, shared storage, and GitHub Actions are unchanged. Do not stop Apache or replace its other sites.
+
+If the XR Learning Nginx site was enabled, unlink only `/etc/nginx/sites-enabled/xr-learning`, validate Nginx, then reload it. Leave other Nginx configuration intact. Install `apache/immersive-http.conf` as `/etc/apache2/sites-available/xr-learning-http.conf`, create `/var/www/xr-learning-acme/.well-known/acme-challenge`, enable `rewrite`, and enable that site. Run `apache2ctl configtest` before reloading Apache.
+
+Request the certificate using `sudo certbot certonly --webroot -w /var/www/xr-learning-acme -d immersive.ptcsibugay.online`. This serves challenges as files through Apache, avoiding application redirects. After issuance, install `apache/immersive-https.conf` as `/etc/apache2/sites-available/xr-learning-https.conf`, enable modules `ssl proxy proxy_http headers`, enable the HTTPS site, validate Apache, and reload. Verify `/health/` and `/static/css/site.css` over public HTTPS. Add a Certbot deploy hook to reload Apache after renewals, then test renewal with `sudo certbot renew --dry-run`.
+
+The DNS AAAA address was confirmed to belong to the Ubuntu server. The observed challenge failure was caused by configuring Nginx while Apache handled the request; removing the AAAA record is not the first fix for this server.
+
+The original Nginx setup below remains an alternative for servers where Nginx directly handles public HTTP/HTTPS. Do not run `bootstrap.sh` on this partially provisioned server; it intentionally refuses existing installations.
+
 ## Deployment flow
 
 Pushes to `main` run Django checks, migration drift detection, tests, static-file collection, and a shell syntax check on GitHub Actions. If repository variable `DEPLOY_ENABLED` is `true`, a successful run uploads the exact commit over SSH to Ubuntu. Pull requests run checks without deploying. You can also run the workflow manually on `main`.
