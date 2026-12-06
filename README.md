@@ -6,6 +6,7 @@ A starting point for an educator platform with augmented reality lessons. The Py
 
 - Python 3.12 in `.venv`
 - Django 5.2 LTS for accounts, database models, templates, and staff administration
+- django-allauth for email registration, login, and Google OAuth
 - SQLite for local development; PostgreSQL is a future deployment choice
 - Browser-based AR is planned; no AR SDK or frontend build chain is installed yet
 
@@ -18,7 +19,7 @@ The virtual environment, local `.env`, installed dependencies, and database have
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/ and http://127.0.0.1:8000/admin/ . The admin uses staff accounts. Public educator signup is not implemented yet. Do not give ordinary educators staff access as a substitute for a teacher dashboard.
+Open http://127.0.0.1:8000/ to create an account. After registration, choose Student, Teacher, or Both. The role is saved to your profile, and your workspace reflects that choice. Change it later from the workspace. Roles do not grant staff permissions. Staff administration remains at http://127.0.0.1:8000/admin/ .
 
 Activation is optional:
 
@@ -51,9 +52,10 @@ Repository: https://github.com/IOTWORKSPH/xr_learning
 
 ```text
 config/          Django settings, routes, ASGI and WSGI entry points
-accounts/        Custom educator user model and staff administration
+accounts/        User model, role onboarding, authentication, workspace, tests
 experiences/     Experience ownership, title, explanation, trigger metadata
-templates/       Starter landing page
+templates/       Landing page, compact authentication, role selection, workspace
+static/          Responsive site styles and CSS illustration
 manage.py        Development commands
 ```
 
@@ -61,7 +63,7 @@ The custom user model is configured before the first migration so it can be exte
 
 ## Next implementation stages
 
-1. Educator registration, login, and a dashboard with ownership-based access.
+1. Expand the role-based workspace with lesson management and ownership-based access.
 2. Validated GLB/glTF uploads, explanations, and lesson authoring.
 3. Publish controls and QR links to a mobile learner viewer. QR scanning opens a URL; it does not itself anchor a model to an object.
 4. Image-target compilation and browser camera tracking to anchor 3D content to teaching materials.
@@ -79,3 +81,20 @@ Browser camera access needs HTTPS on deployed/mobile environments (localhost is 
 ```
 
 This configuration is for local development. Production setup still needs hosting, HTTPS, secret management, a database and media storage plan, and Django deployment checks.
+
+## Enable Google sign-in
+
+Google sign-in uses django-allauth's OAuth flow. Until credentials are present, the landing page shows an unavailable Google button; email signup remains usable.
+
+1. In Google Cloud, configure the OAuth consent screen and create an OAuth client of type **Web application**.
+2. For local development, add this authorized redirect URI exactly: `http://127.0.0.1:8000/accounts/google/login/callback/`. If you use localhost, also register `http://localhost:8000/accounts/google/login/callback/`.
+3. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to your local `.env`. Do not commit credentials. Restart the development server after changing `.env`.
+4. If the consent screen is in testing mode, add your Google account to its test users. Register your HTTPS production callback separately when deploying.
+
+Use environment credentials only; do not also create a duplicate Google SocialApp in Django admin. The Google button submits a CSRF-protected POST to start authorization. New Google users go through the same role selection as email users. Never automatically link accounts merely because an unverified email matches.
+
+OAuth authorization redirect is covered by an automated test with dummy credentials. A real callback requires valid Google credentials and a browser consent flow; it has not been tested against a live Google account.
+
+Email signup currently uses local-development settings: email verification is disabled, and outgoing email is printed to the server console. Configure SMTP/email delivery, mandatory email verification, shared rate-limit caching, and production security settings before opening public registration. Existing staff users can continue logging into the admin with their usernames.
+
+The atom scene is a CSS illustration, not an active AR viewer. Google Fonts enhance typography when available, with local font fallbacks. The page supports narrow screens, keyboard focus, and reduced-motion preferences.

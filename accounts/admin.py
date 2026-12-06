@@ -5,4 +5,4 @@ from .models import User
 
 @admin.register(User)
 class EducatorAdmin(UserAdmin):
-    fieldsets = UserAdmin.fieldsets + (("Educator profile", {"fields": ("organization",)}),)
+    fieldsets = UserAdmin.fieldsets + (("Learning profile", {"fields": ("organization", "role")}),)

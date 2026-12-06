@@ -1,8 +1,11 @@
 from django.contrib import admin
-from django.urls import path
-from django.views.generic import TemplateView
+from django.urls import include, path
+from accounts import views
 
 urlpatterns = [
-    path("", TemplateView.as_view(template_name="home.html"), name="home"),
+    path("", views.HomeView.as_view(), name="home"),
+    path("accounts/", include("allauth.urls")),
+    path("welcome/", views.onboarding, name="onboarding"),
+    path("dashboard/", views.dashboard, name="dashboard"),
     path("admin/", admin.site.urls),
 ]
