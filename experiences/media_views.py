@@ -3,12 +3,15 @@ import io
 import qrcode
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from PIL import Image, ImageOps
 
 from .asset_forms import AssetForm
 from .assets import asset_state
@@ -19,7 +22,7 @@ from .views import teacher_required
 def readable_lesson(request, pk):
     lesson = get_object_or_404(Experience, pk=pk)
     owner = lesson.educator_id == request.user.pk and request.user.role in {'teacher', 'both'}
-    learner = lesson.is_published and request.user.role in {'student', 'both'}
+    learner = lesson.is_published and request.user.role in {'student', 'teacher', 'both'}
     if not owner and not learner:
         raise Http404('Lesson not available.')
     return lesson
@@ -59,7 +62,7 @@ def studio(request, pk):
     if request.method == 'POST' and request.headers.get('X-Requested-With') == 'fetch':
         return JsonResponse({'errors': form.errors.get_json_data()}, status=400)
     return render(request, 'experiences/assets.html', dict(state, lesson=lesson, form=form,
-        active_workspace='teacher', section='lessons', learner_url=request.build_absolute_uri(reverse('learner_experience', args=[lesson.pk]))))
+        active_workspace='teacher', section='lessons', learner_url=request.build_absolute_uri(reverse('shared_experience', args=[lesson.pk]))))
 
 
 @teacher_required
@@ -83,7 +86,8 @@ def publish(request, pk):
             lesson.is_published = True
             lesson.published_at = timezone.now()
             lesson.save(update_fields=['is_published', 'published_at', 'updated_at'])
-            messages.success(request, 'Published to signed-in learners. Your QR link is ready.')
+            messages.success(request, 'Published! Your share link and QR code are ready. Visitors can preview, then sign in for the full lesson.')
+            return redirect(reverse('experience_assets', args=[pk]) + '#share-lesson')
     return redirect('experience_assets', pk=pk)
 
 
@@ -119,15 +123,49 @@ def asset_file(request, asset_id):
 def qr_code(request, pk):
     lesson = get_object_or_404(Experience, pk=pk, educator=request.user)
     output = io.BytesIO()
-    qrcode.make(request.build_absolute_uri(reverse('learner_experience', args=[pk]))).save(output, format='PNG')
+    qrcode.make(request.build_absolute_uri(reverse('shared_experience', args=[pk]))).save(output, format='PNG')
     output.seek(0)
     response = FileResponse(output, content_type='image/png', as_attachment=request.GET.get('download') == '1', filename='xr-learning-qr.png')
     response['Cache-Control'] = 'private, no-store'
     return response
 
 
-@login_required
+@never_cache
+def shared_preview(request, pk):
+    lesson = get_object_or_404(Experience, pk=pk, is_published=True)
+    return render(request, 'student/shared_preview.html', {
+        'lesson': lesson,
+        'has_cover': lesson.assets.filter(kind='photo', active=True).exists(),
+        'full_lesson_url': reverse('learner_experience', args=[pk]),
+    })
+
+
+@never_cache
+def shared_cover(request, pk):
+    lesson = get_object_or_404(Experience, pk=pk, is_published=True)
+    photo = lesson.assets.filter(kind='photo', active=True).first()
+    if not photo:
+        raise Http404('No preview image.')
+    output = io.BytesIO()
+    with photo.file.open('rb') as source, Image.open(source) as image:
+        # Only a small preview is public. Original photos, GLB and targets still
+        # use authenticated asset routes, even for published lessons.
+        image = ImageOps.exif_transpose(image).convert('RGB')
+        image.thumbnail((640, 480))
+        image.save(output, format='JPEG', quality=80)
+    output.seek(0)
+    response = FileResponse(output, content_type='image/jpeg')
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@never_cache
 def learner(request, pk, scan=False):
+    if not request.user.is_authenticated:
+        get_object_or_404(Experience, pk=pk, is_published=True)
+        if scan:
+            return redirect_to_login(request.get_full_path())
+        return redirect('shared_experience', pk=pk)
     if not request.user.role:
         request.session['pending_lesson'] = str(pk)
         return redirect('onboarding')

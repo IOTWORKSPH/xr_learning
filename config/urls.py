@@ -28,6 +28,8 @@ urlpatterns = [
     path("dashboard/teacher/experiences/<uuid:pk>/qr/", media_views.qr_code, name="experience_qr"),
     path("learning-assets/<uuid:asset_id>/", media_views.asset_file, name="experience_asset_file"),
     path("learn/<uuid:pk>/", media_views.learner, name="learner_experience"),
+    path("share/<uuid:pk>/", media_views.shared_preview, name="shared_experience"),
+    path("share/<uuid:pk>/cover/", media_views.shared_cover, name="shared_experience_cover"),
     path("learn/<uuid:pk>/scan/", media_views.learner, {'scan': True}, name="learner_image_ar"),
     path("dashboard/teacher/guide/", experience_views.guide, name="teacher_guide"),
     path("admin/", admin.site.urls),

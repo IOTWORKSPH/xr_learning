@@ -145,3 +145,93 @@ class LearningMaterialsTests(TestCase):
         self.assertRedirects(self.client.get(self.learn_url),reverse('onboarding'))
         response=self.client.post(reverse('onboarding'),{'role':'student'})
         self.assertRedirects(response,self.learn_url,fetch_redirect_response=False)
+
+    def test_published_share_has_public_teaser_but_full_assets_require_login(self):
+        self.lesson.explanation = ' '.join(['Public introduction'] * 30) + ' PRIVATE_END_OF_STORY'
+        self.lesson.save()
+        self.ready()
+        self.publish()
+        self.client.logout()
+        share_url = reverse('shared_experience',args=[self.lesson.pk])
+        response = self.client.get(share_url)
+        self.assertContains(response,'Circuit breaker')
+        self.assertContains(response,'Sign in to explore')
+        self.assertNotContains(response,'PRIVATE_END_OF_STORY')
+        self.assertNotContains(response,'<model-viewer')
+        self.assertNotContains(response,reverse('experience_asset_file',args=[self.model.pk]))
+        self.assertIn('no-store',response['Cache-Control'])
+        self.assertRedirects(self.client.get(self.learn_url),share_url)
+        self.assertRedirects(self.client.get(reverse('learner_image_ar',args=[self.lesson.pk])),reverse('account_login')+'?next='+reverse('learner_image_ar',args=[self.lesson.pk]),fetch_redirect_response=False)
+        for asset in [self.photo,self.model,self.target]:
+            self.assertEqual(self.client.get(reverse('experience_asset_file',args=[asset.pk])).status_code,302)
+        cover = self.client.get(reverse('shared_experience_cover',args=[self.lesson.pk]))
+        self.assertEqual(cover.status_code,200)
+        self.assertIn('no-store',cover['Cache-Control'])
+        image=Image.open(io.BytesIO(b''.join(cover.streaming_content)))
+        self.assertLessEqual(image.width,640)
+        self.assertLessEqual(image.height,480)
+
+    def test_draft_and_unpublished_preview_and_cover_return_404(self):
+        share=reverse('shared_experience',args=[self.lesson.pk])
+        cover=reverse('shared_experience_cover',args=[self.lesson.pk])
+        self.assertEqual(self.client.get(share).status_code,404)
+        self.assertEqual(self.client.get(cover).status_code,404)
+        self.ready()
+        self.publish()
+        self.client.post(self.publish_url,{'action':'unpublish'})
+        self.client.logout()
+        self.assertEqual(self.client.get(share).status_code,404)
+        self.assertEqual(self.client.get(cover).status_code,404)
+
+    def test_publish_provides_preview_link_and_qr_encodes_it(self):
+        from unittest.mock import patch
+        self.ready()
+        self.client.force_login(self.teacher)
+        response=self.client.post(self.publish_url,{'reviewed':'yes'})
+        self.assertEqual(response.url,self.materials+'#share-lesson')
+        response=self.client.get(self.materials)
+        share_url=reverse('shared_experience',args=[self.lesson.pk])
+        self.assertContains(response,'http://testserver'+share_url)
+        self.assertContains(response,'Copy link')
+        with patch('experiences.media_views.qrcode.make') as make:
+            self.client.get(reverse('experience_qr',args=[self.lesson.pk]))
+            make.assert_called_once_with('http://testserver'+share_url)
+
+    def test_account_login_and_signup_keep_shared_lesson_destination(self):
+        self.ready()
+        self.publish()
+        self.client.logout()
+        login_url=reverse('account_login')+'?next='+self.learn_url
+        response=self.client.get(login_url)
+        self.assertContains(response,'name="next" value="'+self.learn_url+'"')
+        self.assertContains(response,reverse('account_signup')+'?next='+self.learn_url)
+        response=self.client.get(reverse('account_signup')+'?next='+self.learn_url)
+        self.assertContains(response,'name="next" value="'+self.learn_url+'"')
+        self.assertContains(response,reverse('account_login')+'?next='+self.learn_url)
+
+    def test_signed_in_teacher_can_read_a_published_shared_lesson(self):
+        self.ready()
+        self.publish()
+        self.client.force_login(self.other)
+        self.assertContains(self.client.get(self.learn_url),'Circuit breaker')
+        self.assertContains(self.client.get(reverse('shared_experience',args=[self.lesson.pk])),'Open full lesson')
+
+    def test_email_signup_returns_new_student_to_shared_full_lesson(self):
+        self.ready()
+        self.publish()
+        self.client.logout()
+        response=self.client.post(reverse('account_signup'),{'email':'shared-learner@example.com','password1':'A-strong-password-572!','password2':'A-strong-password-572!','next':self.learn_url})
+        self.assertRedirects(response,self.learn_url,fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(response.url),reverse('onboarding'))
+        response=self.client.post(reverse('onboarding'),{'role':'student'})
+        self.assertRedirects(response,self.learn_url)
+
+    def test_email_login_returns_existing_student_to_full_shared_lesson(self):
+        self.student.email='student-share@example.com'
+        self.student.set_password('A-strong-password-572!')
+        self.student.save()
+        self.ready()
+        self.publish()
+        self.client.logout()
+        response=self.client.post(reverse('account_login'),{'login':self.student.email,'password':'A-strong-password-572!','next':self.learn_url})
+        self.assertRedirects(response,self.learn_url)
