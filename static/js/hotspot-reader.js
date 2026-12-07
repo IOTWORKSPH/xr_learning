@@ -20,6 +20,7 @@
     const point=points[index];selectedIndex=index;if(trigger)previous=trigger;
     title.textContent=point.label;
     text.textContent=point.explanation;
+    panel.querySelector('.hp-reader-content').scrollTop=0;
     document.querySelector('#hotspot-reader-number').textContent=`LEARNING POINT ${index+1} / ${points.length}`;
     document.querySelector('#hotspot-reader-index').textContent=String(index+1).padStart(2,'0');
     document.querySelector('#hotspot-reader-counter').textContent=`${index+1} of ${points.length}`;
@@ -35,7 +36,6 @@
     panel.hidden=false;
     if(wasHidden){panel.classList.remove('hp-reader-enter');void panel.offsetWidth;panel.classList.add('hp-reader-enter');}
     panel.focus({preventScroll:true});
-    if(!document.body.classList.contains('em-scan-body'))panel.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }
   function close(restoreFocus=true) {
     if(!panel)return;
