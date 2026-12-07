@@ -1,0 +1,18 @@
+<dialog id="quick-share" class="qs-dialog" aria-labelledby="qs-title">
+  <div class="qs-handle" aria-hidden="true"></div>
+  <div class="qs-heading"><div><span>INVITE A LITTLE DISCOVERY</span><h2 id="qs-title">Share this experience</h2></div><button type="button" class="qs-close" aria-label="Close sharing">×</button></div>
+  <p class="qs-lesson" id="qs-lesson"></p>
+  <div id="qs-loading" role="status">Getting your sharing options ready…</div>
+  <div id="qs-content" hidden>
+    <div class="qs-options">
+      <button type="button" id="qs-copy-link"><span aria-hidden="true">↗</span><strong>Copy link</strong><small>Share anywhere</small></button>
+      <button type="button" id="qs-show-embed" aria-expanded="false"><span aria-hidden="true">&lt;/&gt;</span><strong>Embed code</strong><small>For your LMS</small></button>
+      <button type="button" id="qs-native" hidden><span aria-hidden="true">•••</span><strong>More options</strong><small>Share with an app</small></button>
+    </div>
+    <div class="qs-code" id="qs-code-panel" hidden><label for="qs-code-field">Paste into an approved HTML editor</label><textarea id="qs-code-field" readonly rows="5" spellcheck="false"></textarea><button type="button" id="qs-copy-code">Copy embed code</button><small>The card shows an introduction. The full lesson opens in a new tab for sign-in and AR.</small></div>
+    <div class="qs-manual" id="qs-manual" hidden><label for="qs-link-field">Lesson link</label><input id="qs-link-field" readonly></div>
+    <p class="qs-access">A public preview first. Sign-in for the full experience.</p>
+    <a id="qs-full-tools" class="qs-full-tools" href="#">LMS instructions, QR code &amp; more →</a>
+  </div>
+  <p class="qs-status" id="qs-status" role="status" aria-live="polite"></p>
+</dialog>

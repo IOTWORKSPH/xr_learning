@@ -5,7 +5,7 @@
 {% block extra_scripts %}<script defer src="{% static 'js/sharing.js' %}?v=1"></script>{% endblock %}
 {% block content %}
 <a class="ws-back-link" href="{% url 'experience_assets' lesson.pk %}">← Back to materials &amp; AR</a>
-<div class="ws-page-heading"><div><span class="ws-eyebrow">ONE EXPERIENCE. MORE WAYS TO DISCOVER.</span><h1>Bring your lesson to your learners.</h1><p>{{ lesson.title }}</p></div><span class="sh-state">{% if lesson.is_published %}● Published &amp; ready to share{% else %}Private draft{% endif %}</span></div>
+<div class="ws-page-heading"><div><span class="ws-eyebrow">ONE EXPERIENCE. MORE WAYS TO DISCOVER.</span><h1>Bring your lesson to your learners.</h1><p>{{ lesson.title }}</p></div>{% if lesson.is_published %}{% include 'experiences/share_trigger.html' %}{% endif %}<span class="sh-state">{% if lesson.is_published %}● Published &amp; ready to share{% else %}Private draft{% endif %}</span></div>
 {% if lesson.is_published %}
 <div class="sh-layout"><div>
 <section class="sh-card sh-link"><span class="sh-kicker">01 / THE SIMPLEST WAY</span><h2>Copy. Share. Start discovering.</h2><p>Works with Moodle, Google Classroom, PASADO, email, and messaging. Learners see a short preview, then sign in for the full experience.</p><label for="share-url">Your lesson link</label><div class="sh-copy-row"><input id="share-url" value="{{ share_url }}" readonly><button class="ws-button ws-primary" type="button" data-copy="share-url">Copy link ↗</button></div><a class="sh-text-link" href="{{ share_url }}" target="_blank" rel="noopener noreferrer">Open learner preview ↗</a></section>

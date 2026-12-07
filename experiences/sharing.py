@@ -1,5 +1,6 @@
 """Teacher sharing tools and a deliberately public, read-only LMS preview."""
 from html import escape
+from django.http import JsonResponse
 
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -37,6 +38,10 @@ def studio(request, pk):
         'If the link opens inside your LMS app, choose Open in browser.\n\n'
         'Return to your LMS to submit any work requested by your teacher.'
     )
+    if request.GET.get('format') == 'json':
+        if not lesson.is_published:
+            return JsonResponse({'error': 'Publish this lesson before sharing it.'}, status=409)
+        return JsonResponse({'title': lesson.title, 'url': share_url, 'embed': embed_code})
     return render(request, 'experiences/sharing.html', {
         'lesson': lesson, 'share_url': share_url, 'embed_url': embed_url,
         'embed_code': embed_code, 'button_code': button_code, 'instructions': instructions,
