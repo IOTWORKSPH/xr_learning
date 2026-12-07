@@ -18,8 +18,7 @@ class SharingTests(LearningMaterialsFixtures, TestCase):
         self.assertEqual(self.client.get(self.sharing).status_code, 404)
         self.client.force_login(self.teacher)
         response = self.client.get(self.sharing)
-        self.assertContains(response, 'Your share tools are almost ready.')
-        self.assertNotContains(response, 'id="embed-code"')
+        self.assertRedirects(response, self.materials+'#share-lesson')
         self.assertEqual(response['X-Frame-Options'], 'DENY')
         self.assertEqual(self.client.get(self.embed).status_code, 404)
 
@@ -28,17 +27,15 @@ class SharingTests(LearningMaterialsFixtures, TestCase):
         self.lesson.title = 'Outlet "test" <script>alert(1)</script>'
         self.lesson.save()
         self.publish()
-        response = self.client.get(self.sharing)
-        self.assertContains(response, 'Copy embed code')
-        self.assertContains(response, 'Google Classroom')
-        self.assertContains(response, 'PASADO')
-        code = response.context['embed_code']
+        response = self.client.get(self.sharing, {'format':'json'})
+        code = response.json()['embed']
         self.assertIn('&quot;test&quot;', code)
         self.assertNotIn('<script>', code)
         self.assertIn(self.embed, code)
         self.assertNotIn('token=', code)
-        self.assertIn('/share/', response.context['share_url'])
-        self.assertContains(self.client.get(self.materials), 'Share to LMS')
+        self.assertIn('/share/', response.json()['url'])
+        self.assertContains(self.client.get(self.materials), 'em-share-under-qr')
+        self.assertRedirects(self.client.get(self.sharing), self.materials+'#share-lesson')
 
     def test_embed_is_only_a_public_teaser_and_opens_outside_frame(self):
         self.ready()
@@ -94,3 +91,12 @@ class SharingTests(LearningMaterialsFixtures, TestCase):
         self.assertEqual(self.client.get(self.sharing,{'format':'json'}).status_code,404)
         self.client.force_login(self.student)
         self.assertEqual(self.client.get(self.sharing,{'format':'json'}).status_code,403)
+
+    def test_share_button_is_below_qr_and_old_page_redirects(self):
+        self.ready();self.publish()
+        response=self.client.get(self.materials)
+        html=response.content.decode()
+        self.assertEqual(html.count('data-quick-share'),1)
+        self.assertLess(html.index('class="em-qr"'),html.index('data-quick-share'))
+        self.assertNotContains(response,'Share to LMS &amp; get embed code')
+        self.assertNotContains(self.client.get(reverse('teacher_experiences')),'data-quick-share')

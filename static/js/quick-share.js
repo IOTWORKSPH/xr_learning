@@ -16,7 +16,6 @@
   document.querySelectorAll('[data-quick-share]').forEach(trigger=>trigger.addEventListener('click',async event=>{
     event.preventDefault();opener=trigger;controller?.abort();controller=new AbortController();const request=controller;
     data=null;content.hidden=true;loading.hidden=false;loading.textContent='Getting your sharing options ready…';status.textContent='';codePanel.hidden=true;dialog.querySelector('#qs-manual').hidden=true;dialog.querySelector('#qs-show-embed').setAttribute('aria-expanded','false');dialog.querySelector('#qs-lesson').textContent='';
-    dialog.querySelector('#qs-full-tools').href=trigger.href;
     dialog.showModal();
     try{
       const url=new URL(trigger.href);url.searchParams.set('format','json');
@@ -26,7 +25,7 @@
       if(request!==controller||!dialog.open)return;
       if(typeof result.title!=='string'||typeof result.embed!=='string'||new URL(result.url).origin!==location.origin)throw Error('Sharing options could not load.');
       data=result;dialog.querySelector('#qs-lesson').textContent=data.title;link.value=data.url;code.value=data.embed;loading.hidden=true;content.hidden=false;native.hidden=typeof navigator.share!=='function';
-    }catch(error){if(error.name!=='AbortError'){loading.textContent=error.message;status.textContent='Close this panel and use the full sharing page if the issue continues.';}}
+    }catch(error){if(error.name!=='AbortError'){loading.textContent=error.message;status.textContent='Close this panel and try again from Materials & AR if the issue continues.';}}
   }));
   async function copy(field){
     if(!data)return;

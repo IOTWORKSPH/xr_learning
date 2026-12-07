@@ -2,7 +2,7 @@
 from html import escape
 from django.http import JsonResponse
 
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_exempt
@@ -17,6 +17,8 @@ from .views import teacher_required
 @require_GET
 def studio(request, pk):
     lesson = get_object_or_404(Experience, pk=pk, educator=request.user)
+    if request.GET.get('format') != 'json':
+        return redirect(reverse('experience_assets', args=[pk]) + '#share-lesson')
     share_url = request.build_absolute_uri(reverse('shared_experience', args=[pk]))
     embed_url = request.build_absolute_uri(reverse('embedded_experience', args=[pk]))
     embed_code = (
@@ -26,27 +28,10 @@ def studio(request, pk):
         'style="border:0;border-radius:16px;" '
         'referrerpolicy="strict-origin-when-cross-origin"></iframe>'
     )
-    button_code = (
-        f'<a href="{escape(share_url, quote=True)}" target="_blank" '
-        f'rel="noopener noreferrer">Explore {escape(lesson.title)} on XR Learning</a>'
-    )
-    instructions = (
-        f'{lesson.title}\n\nOpen the interactive experience:\n{share_url}\n\n'
-        'Sign in to XR Learning to explore the complete lesson. Rotate the model, '
-        'select the learning points, and complete the knowledge check if included.\n\n'
-        'For camera and AR activities, open in Safari on iPhone/iPad or Chrome on Android. '
-        'If the link opens inside your LMS app, choose Open in browser.\n\n'
-        'Return to your LMS to submit any work requested by your teacher.'
-    )
-    if request.GET.get('format') == 'json':
-        if not lesson.is_published:
-            return JsonResponse({'error': 'Publish this lesson before sharing it.'}, status=409)
-        return JsonResponse({'title': lesson.title, 'url': share_url, 'embed': embed_code})
-    return render(request, 'experiences/sharing.html', {
-        'lesson': lesson, 'share_url': share_url, 'embed_url': embed_url,
-        'embed_code': embed_code, 'button_code': button_code, 'instructions': instructions,
-        'active_workspace': 'teacher', 'section': 'lessons',
-    })
+    if not lesson.is_published:
+        return JsonResponse({'error': 'Publish this lesson before sharing it.'}, status=409)
+    return JsonResponse({'title': lesson.title, 'url': share_url, 'embed': embed_code})
+
 
 
 @never_cache

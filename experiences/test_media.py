@@ -193,7 +193,9 @@ class LearningMaterialsTests(LearningMaterialsFixtures, TestCase):
         self.assertEqual(response.url,self.materials+'#share-lesson')
         response=self.client.get(self.materials)
         share_url=reverse('shared_experience',args=[self.lesson.pk])
-        self.assertContains(response,'http://testserver'+share_url)
+        self.assertContains(response,'data-quick-share')
+        payload=self.client.get(reverse('experience_sharing',args=[self.lesson.pk]),{'format':'json'}).json()
+        self.assertEqual(payload['url'],'http://testserver'+share_url)
         self.assertContains(response,'Copy link')
         with patch('experiences.media_views.qrcode.make') as make:
             self.client.get(reverse('experience_qr',args=[self.lesson.pk]))
