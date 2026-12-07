@@ -7,6 +7,7 @@ from experiences import views as experience_views
 from experiences import media_views
 from experiences import hotspots
 from experiences import knowledge
+from experiences import sharing
 
 urlpatterns = [
     path("health/", health, name="health"),
@@ -35,6 +36,8 @@ urlpatterns = [
     path("ar-assets/<uuid:asset_id>/model.glb", media_views.native_ar_model, name="native_ar_model"),
     path("learn/<uuid:pk>/ar-source/", media_views.refresh_ar_source, name="refresh_ar_source"),
     path("learn/<uuid:pk>/", media_views.learner, name="learner_experience"),
+    path("dashboard/teacher/experiences/<uuid:pk>/share/", sharing.studio, name="experience_sharing"),
+    path("embed/<uuid:pk>/", sharing.embedded_preview, name="embedded_experience"),
     path("share/<uuid:pk>/", media_views.shared_preview, name="shared_experience"),
     path("share/<uuid:pk>/cover/", media_views.shared_cover, name="shared_experience_cover"),
     path("learn/<uuid:pk>/scan/", media_views.learner, {'scan': True}, name="learner_image_ar"),
