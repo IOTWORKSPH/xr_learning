@@ -1,18 +1,18 @@
-<dialog id="quick-share" class="qs-dialog" aria-labelledby="qs-title">
-  <div class="qs-handle" aria-hidden="true"></div>
-  <div class="qs-heading"><div><span>INVITE A LITTLE DISCOVERY</span><h2 id="qs-title">Share this experience</h2></div><button type="button" class="qs-close" aria-label="Close sharing">×</button></div>
-  <p class="qs-lesson" id="qs-lesson"></p>
-  <div id="qs-loading" role="status">Getting your sharing options ready…</div>
-  <div id="qs-content" hidden>
-    <div class="qs-options">
-      <button type="button" id="qs-copy-link"><span aria-hidden="true">↗</span><strong>Copy link</strong><small>Share anywhere</small></button>
-      <button type="button" id="qs-show-embed" aria-expanded="false"><span aria-hidden="true">&lt;/&gt;</span><strong>Embed code</strong><small>For your LMS</small></button>
-      <button type="button" id="qs-native" hidden><span aria-hidden="true">•••</span><strong>More options</strong><small>Share with an app</small></button>
-    </div>
-    <div class="qs-code" id="qs-code-panel" hidden><label for="qs-code-field">Paste into an approved HTML editor</label><textarea id="qs-code-field" readonly rows="5" spellcheck="false"></textarea><button type="button" id="qs-copy-code">Copy embed code</button><small>The card shows an introduction. The full lesson opens in a new tab for sign-in and AR.</small></div>
-    <div class="qs-manual" id="qs-manual" hidden><label for="qs-link-field">Lesson link</label><input id="qs-link-field" readonly></div>
-    <p class="qs-access">A public preview first. Sign-in for the full experience.</p>
-    <a id="qs-full-tools" class="qs-full-tools" href="{% url 'teacher_guide' %}#publish">How to share in your LMS →</a>
-  </div>
-  <p class="qs-status" id="qs-status" role="status" aria-live="polite"></p>
-</dialog>
+<dialog id="quick-share" class="qs-dialog" aria-labelledby="qs-title" aria-describedby="qs-description">
+<div class="qs-handle" aria-hidden="true"></div>
+<div class="qs-heading"><div class="qs-hero-icon" aria-hidden="true">{% include 'experiences/share_icon.html' with icon='share' %}</div><button type="button" class="qs-close" aria-label="Close sharing">{% include 'experiences/share_icon.html' with icon='close' %}</button></div>
+<span class="qs-eyebrow">A LITTLE CURIOSITY GOES A LONG WAY</span><h2 id="qs-title">Great learning is worth sharing.</h2><p id="qs-description" class="qs-description">Invite your learners into a new perspective.</p>
+<div id="qs-loading" role="status"><span class="qs-loading-dot" aria-hidden="true"></span>Preparing your sharing options&hellip;</div>
+<div id="qs-content" hidden>
+<div class="qs-lesson-card"><div class="qs-object-icon" aria-hidden="true">{% include 'experiences/share_icon.html' with icon='cube' %}</div><div><span class="qs-published"><i aria-hidden="true"></i>PUBLISHED EXPERIENCE</span><p class="qs-lesson" id="qs-lesson"></p></div></div>
+<div class="qs-section-label">CHOOSE HOW TO SHARE</div>
+<div class="qs-options">
+<button type="button" id="qs-copy-link"><span class="qs-action-icon" aria-hidden="true">{% include 'experiences/share_icon.html' with icon='link' %}</span><strong>Copy link</strong><small>A simple invitation</small></button>
+<button type="button" id="qs-show-embed" aria-expanded="false" aria-controls="qs-code-panel"><span class="qs-action-icon" aria-hidden="true">{% include 'experiences/share_icon.html' with icon='code' %}</span><strong>Embed code</strong><small>Inside your LMS</small></button>
+<button type="button" id="qs-native" hidden><span class="qs-action-icon" aria-hidden="true">{% include 'experiences/share_icon.html' with icon='share' %}</span><strong>More options</strong><small>Choose an app</small></button>
+</div>
+<div class="qs-code" id="qs-code-panel" hidden><div class="qs-code-heading"><label for="qs-code-field">Your lesson. In your learning platform.</label><span>HTML</span></div><textarea id="qs-code-field" readonly rows="4" spellcheck="false"></textarea><div class="qs-code-footer"><small>Paste into an approved HTML editor. The preview opens the full lesson in a new tab.</small><button type="button" id="qs-copy-code">{% include 'experiences/share_icon.html' with icon='copy' %} Copy code</button></div></div>
+<div class="qs-manual" id="qs-manual"><label for="qs-link-field">YOUR SHAREABLE LINK</label><div class="qs-linkbar"><span aria-hidden="true">{% include 'experiences/share_icon.html' with icon='link' %}</span><input id="qs-link-field" readonly aria-label="Shareable lesson URL"><button type="button" id="qs-copy-link-inline" aria-label="Copy lesson link">{% include 'experiences/share_icon.html' with icon='copy' %}</button></div></div>
+<p class="qs-access">{% include 'experiences/share_icon.html' with icon='lock' %}<span>A preview for everyone. Sign-in for the full experience.</span></p>
+<a id="qs-full-tools" class="qs-full-tools" href="{% url 'teacher_guide' %}#publish"><span>{% include 'experiences/share_icon.html' with icon='book' %}Sharing with your LMS?</span><span>View guide &nearr;</span></a>
+</div><p class="qs-status" id="qs-status" role="status" aria-live="polite"></p></dialog>

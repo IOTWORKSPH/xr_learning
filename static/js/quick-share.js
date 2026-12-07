@@ -15,7 +15,7 @@
   dialog.addEventListener('click',event=>{if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)close();}});
   document.querySelectorAll('[data-quick-share]').forEach(trigger=>trigger.addEventListener('click',async event=>{
     event.preventDefault();opener=trigger;controller?.abort();controller=new AbortController();const request=controller;
-    data=null;content.hidden=true;loading.hidden=false;loading.textContent='Getting your sharing options ready…';status.textContent='';codePanel.hidden=true;dialog.querySelector('#qs-manual').hidden=true;dialog.querySelector('#qs-show-embed').setAttribute('aria-expanded','false');dialog.querySelector('#qs-lesson').textContent='';
+    data=null;content.hidden=true;loading.hidden=false;loading.textContent='Getting your sharing options ready…';status.textContent='';dialog.querySelector('#qs-copy-link').classList.remove('qs-copied');codePanel.hidden=true;dialog.querySelector('#qs-manual').hidden=false;dialog.querySelector('#qs-show-embed').setAttribute('aria-expanded','false');dialog.querySelector('#qs-lesson').textContent='';
     dialog.showModal();
     try{
       const url=new URL(trigger.href);url.searchParams.set('format','json');
@@ -29,10 +29,11 @@
   }));
   async function copy(field){
     if(!data)return;
-    try{await navigator.clipboard.writeText(field.value);status.textContent=field===code?'Embed code copied. Paste into your LMS HTML editor.':'Link copied. Ready to share.';}
+    try{await navigator.clipboard.writeText(field.value);dialog.querySelector('#qs-copy-link').classList.toggle('qs-copied',field===link);status.textContent=field===code?'Embed code copied. Paste into your LMS HTML editor.':'Link copied. Ready to share.';}
     catch(_){if(field===link)dialog.querySelector('#qs-manual').hidden=false;field.focus();field.select();field.setSelectionRange(0,field.value.length);status.textContent='Text selected. Use your device’s Copy command.';}
   }
   dialog.querySelector('#qs-copy-link').addEventListener('click',()=>copy(link));
+  dialog.querySelector('#qs-copy-link-inline').addEventListener('click',()=>copy(link));
   dialog.querySelector('#qs-copy-code').addEventListener('click',()=>copy(code));
   dialog.querySelector('#qs-show-embed').addEventListener('click',event=>{codePanel.hidden=!codePanel.hidden;event.currentTarget.setAttribute('aria-expanded',String(!codePanel.hidden));if(!codePanel.hidden)code.focus();});
   native.addEventListener('click',async()=>{if(!data)return;try{await navigator.share({title:data.title,url:data.url});status.textContent='Sharing finished.';}catch(error){if(error.name!=='AbortError')status.textContent='App sharing is unavailable. Use Copy link instead.';}});
