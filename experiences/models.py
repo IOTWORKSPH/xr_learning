@@ -7,6 +7,7 @@ class Experience(models.Model):
     class TriggerType(models.TextChoices):
         QR = "qr", "QR code"
         IMAGE = "image", "Image target"
+        BOTH = "both", "QR code + image"
         OBJECT = "object", "Object target (future)"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

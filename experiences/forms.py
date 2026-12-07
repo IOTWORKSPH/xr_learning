@@ -22,6 +22,7 @@ class ExperienceForm(forms.ModelForm):
         self.fields["explanation"].widget.attrs["maxlength"] = 10000
         self.fields["trigger_type"].choices = [
             ("qr", "A QR code"), ("image", "A printed image"),
+            ("both", "Both QR code and image"),
         ]
         # Preserve existing metadata created in staff admin before the editor existed.
         if self.instance.pk and self.instance.trigger_type == "object":

@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import ExperienceForm
 from .models import Experience
+from .starters import CIRCUIT_BREAKER
 
 
 def teacher_required(view):
@@ -33,13 +34,13 @@ def workspace(request, library=False):
     if query:
         lessons = lessons.filter(Q(title__icontains=query) | Q(explanation__icontains=query))
     if trigger in Experience.TriggerType.values:
-        lessons = lessons.filter(trigger_type=trigger)
+        lessons = lessons.filter(trigger_type__in=[trigger, "both"] if trigger in {"qr", "image"} else [trigger])
     else:
         trigger = ""
     return render(request, "experiences/workspace.html", {
         "active_workspace": "teacher", "section": "lessons" if library else "overview",
-        "experience_count": owned.count(), "qr_count": owned.filter(trigger_type="qr").count(),
-        "image_count": owned.filter(trigger_type="image").count(),
+        "experience_count": owned.count(), "qr_count": owned.filter(trigger_type__in=["qr", "both"]).count(),
+        "image_count": owned.filter(trigger_type__in=["image", "both"]).count(),
         "page_obj": Paginator(lessons, 9 if library else 3).get_page(request.GET.get("page")),
         "query": query, "trigger": trigger,
     })
@@ -48,7 +49,8 @@ def workspace(request, library=False):
 @teacher_required
 def experience_editor(request, pk=None):
     lesson = get_object_or_404(Experience, pk=pk, educator=request.user) if pk else None
-    form = ExperienceForm(request.POST if request.method == "POST" else None, instance=lesson)
+    initial = CIRCUIT_BREAKER if lesson is None and request.method == "GET" and request.GET.get("starter") == "circuit-breaker" else None
+    form = ExperienceForm(request.POST if request.method == "POST" else None, instance=lesson, initial=initial)
     if request.method == "POST" and form.is_valid():
         experience = form.save(commit=False)
         experience.educator = request.user

@@ -24,7 +24,7 @@
     const words = field('explanation').value.trim().split(/\s+/).filter(Boolean).length;
     text('[data-review="story"]', words ? `${words} words in your learning story${field('reflection_question').value.trim() ? ' · Reflection question included' : ''}` : 'You can add your explanation later.');
     const trigger = field('trigger_type').value;
-    text('[data-review="access"]', {qr:'A QR code',image:'A printed image',object:'Object recognition (planned)'}[trigger] || 'Choose an opening method');
+    text('[data-review="access"]', {qr:'A QR code',image:'A printed image',both:'QR code + printed image',object:'Object recognition (planned)'}[trigger] || 'Choose an opening method');
     root.querySelectorAll('[data-count-for]').forEach(el => {
       const input = document.getElementById(el.dataset.countFor);
       el.textContent = input.id === 'id_title' ? `${input.value.length} / 200 characters` : `${words} words · Short, clear paragraphs work beautifully.`;

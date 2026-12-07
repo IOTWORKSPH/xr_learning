@@ -3,6 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import Experience
+from .starters import CIRCUIT_BREAKER
 
 
 class GuidedBuilderTests(TestCase):
@@ -58,3 +59,33 @@ class GuidedBuilderTests(TestCase):
         self.assertEqual(response.status_code, 302)
         lesson.refresh_from_db()
         self.assertEqual(lesson.trigger_type, 'object')
+
+    def test_circuit_breaker_starter_prefills_without_saving(self):
+        response = self.client.get(reverse('experience_create'), {'starter': 'circuit-breaker'})
+        self.assertEqual(response.context['form']['title'].value(), CIRCUIT_BREAKER['title'])
+        self.assertEqual(response.context['form']['trigger_type'].value(), 'both')
+        self.assertContains(response, 'Both QR code and image')
+        self.assertFalse(Experience.objects.exists())
+        response = self.client.post(reverse('experience_create'), dict(CIRCUIT_BREAKER, action='finish'))
+        lesson = Experience.objects.get()
+        self.assertEqual(lesson.trigger_type, 'both')
+        self.assertEqual(lesson.educator, self.teacher)
+        self.assertRedirects(response, reverse('experience_preview', args=[lesson.pk]))
+
+    def test_starter_cannot_replace_an_existing_draft_or_posted_values(self):
+        lesson = Experience.objects.create(educator=self.teacher, title='My existing lesson')
+        response = self.client.get(reverse('experience_edit', args=[lesson.pk]), {'starter': 'circuit-breaker'})
+        self.assertEqual(response.context['form']['title'].value(), 'My existing lesson')
+        response = self.client.post(reverse('experience_create') + '?starter=circuit-breaker', {'title': '', 'trigger_type': 'both'})
+        self.assertTrue(response.context['form'].errors.get('title'))
+        self.assertEqual(Experience.objects.count(), 1)
+
+    def test_both_access_counts_and_filters_include_the_lesson_once(self):
+        lesson = Experience.objects.create(educator=self.teacher, **CIRCUIT_BREAKER)
+        response = self.client.get(reverse('teacher_workspace'))
+        self.assertEqual(response.context['experience_count'], 1)
+        self.assertEqual(response.context['qr_count'], 1)
+        self.assertEqual(response.context['image_count'], 1)
+        for trigger in ['qr', 'image', 'both']:
+            response = self.client.get(reverse('teacher_experiences'), {'trigger': trigger})
+            self.assertEqual(list(response.context['page_obj']), [lesson])
