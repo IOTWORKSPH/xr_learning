@@ -93,7 +93,15 @@ The teacher **How-to guides** page at `/dashboard/teacher/guide/` covers photogr
 
 Camera access requires HTTPS (localhost is a development exception), permission, WebGL and a compatible browser. The scanner offers webcam selection, retries the default camera if a preferred camera is unavailable, and retains the browser error name with permission/hardware-specific recovery instructions. Pending acquisition and active camera tracks are released when cancelled or when leaving the page. Run `node --test tests/camera-access.test.cjs` for camera request/error regression checks. Android surface placement requires an ARCore-supported phone/tablet, current Google Play Services for AR and the Google app; Chrome is the recommended launch browser. iPhone/iPad use Safari and Quick Look. Native viewers may fall back to 3D on devices without AR support. Real Android/iOS tracking and surface-placement tests remain necessary; desktop rendering and compilation do not prove physical tracking quality. A browser/device without AR can still display the 3D model and reference photos.
 
-Future work includes interactive annotations, narration, learner progress for published lessons, and separately evaluated object recognition.
+## Interactive learning hotspots
+
+Teachers open **Learning hotspots** from Materials & AR. Rotate/zoom the model, choose **Place a new point**, and tap its surface. Add a label, explanation, optional HTTPS video/YouTube/website link, and link button text. Save, edit, reposition, reorder, and remove points in the same editor. There is a 20-point limit. Drag/pinch gestures do not place points; required coordinates, finite bounds, surface normals and HTTPS URLs are checked on the server. Text is rendered safely, and link targets open in a new tab without a referrer. Uploaded video hosting and inline YouTube embeds are not part of this feature.
+
+Hotspots are tied to the specific `ExperienceAsset`, not just the lesson. Replacing a model keeps the old points attached to the old asset and shows an empty point set for the new model. Mutations are restricted to the owning teacher and return the lesson to private draft status for review and republishing. Public share previews do not contain hotspot explanations or resource links.
+
+Learners can tap numbered 3D markers or accessible part-name buttons to open an explanation card. Printed-image AR projects markers using the same model coordinates after centering/scaling, hides them when tracking is lost, and closes cards when the camera stops. WebXR moves the card into the model-viewer's HTML overlay for the AR session, restoring it on exit; physical-device overlay support still needs verification. Native Apple Quick Look and Android Scene Viewer do not carry these webpage controls.
+
+Future work includes animation-ready model authoring for ON/OFF demonstrations, narration, learner progress for published lessons, and separately evaluated object recognition.
 
 ## Verify
 

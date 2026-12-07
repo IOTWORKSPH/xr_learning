@@ -12,10 +12,39 @@ AFRAME.registerComponent('lesson-fit', {
       const center = box.getCenter(new AFRAME.THREE.Vector3());
       mesh.position.sub(center);
       this.el.object3D.scale.setScalar(0.8 / Math.max(size.x, size.y, size.z, 0.001));
+      this.markers = (window.XRLearningHotspots?.points || []).map((point, index) => {
+        const marker = new AFRAME.THREE.Object3D();
+        marker.position.fromArray(point.position).sub(center);
+        this.el.object3D.add(marker);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'hp-dot';
+        button.textContent = String(index + 1);
+        button.dataset.hotspotId = point.id;
+        button.setAttribute('aria-label', `${index + 1}. ${point.label}`);
+        button.setAttribute('aria-pressed', 'false');
+        button.hidden = true;
+        button.addEventListener('click', () => window.XRLearningHotspots.open(point.id, button));
+        document.querySelector('#ar-hotspot-dots').appendChild(button);
+        return {marker, button, projected: new AFRAME.THREE.Vector3()};
+      });
       this.fitted = true;
     };
     this.el.addEventListener('model-loaded', fit);
     fit();
+  },
+  tick() {
+    if (!this.markers?.length) return;
+    const camera = this.el.sceneEl.camera;
+    const visible = running && this.el.parentEl.object3D.visible && camera;
+    const rect = this.el.sceneEl.canvas?.getBoundingClientRect();
+    this.markers.forEach(({marker, button, projected}) => {
+      if (!visible || !rect) { button.hidden = true; return; }
+      marker.getWorldPosition(projected).project(camera);
+      button.hidden = projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1;
+      button.style.left = `${rect.left + (projected.x + 1) * rect.width / 2}px`;
+      button.style.top = `${rect.top + (1 - projected.y) * rect.height / 2}px`;
+    });
   }
 });
 
@@ -66,6 +95,7 @@ function stopCamera() {
   generation++;
   running = false;
   releaseCamera();
+  window.XRLearningHotspots?.close(false);
   intro.hidden = false;
   stop.hidden = true;
   start.disabled = pending;
@@ -133,7 +163,7 @@ scene.addEventListener('arReady', () => {
 });
 scene.addEventListener('arError', event => showError(Object.assign(new Error(event.detail?.message || 'The tracker could not initialize.'), {name:event.detail?.error || 'TrackingError'}), 'tracking'));
 scene.querySelector('[mindar-image-target]').addEventListener('targetFound', () => { if (running) status.textContent = 'Image found. Keep it in view to explore the model.'; });
-scene.querySelector('[mindar-image-target]').addEventListener('targetLost', () => { if (running) status.textContent = 'Find the printed image again. Try even lighting and a steady view.'; });
+scene.querySelector('[mindar-image-target]').addEventListener('targetLost', () => { if (running) status.textContent = 'Find the printed image again. Try even lighting and a steady view.'; window.XRLearningHotspots?.close(false); });
 scene.querySelector('a-gltf-model').addEventListener('model-error', () => { status.textContent = 'The model could not load. Return to the lesson and try the 3D viewer.'; });
 start.addEventListener('click', async () => {
   if (pending || running) return;

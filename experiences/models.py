@@ -52,3 +52,19 @@ class ExperienceAsset(models.Model):
 
     class Meta:
         ordering = ['created_at']
+
+
+class ModelHotspot(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    model = models.ForeignKey(ExperienceAsset, on_delete=models.CASCADE, related_name='hotspots')
+    label = models.CharField(max_length=80)
+    explanation = models.TextField(max_length=1500)
+    position = models.JSONField()
+    normal = models.JSONField()
+    resource_url = models.URLField(max_length=1000, blank=True)
+    resource_label = models.CharField(max_length=80, blank=True)
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'created_at', 'id']
