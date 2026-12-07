@@ -24,50 +24,140 @@ const intro = document.querySelector('#camera-intro');
 const start = document.querySelector('#start-camera');
 const stop = document.querySelector('#stop-camera');
 const status = document.querySelector('#camera-status');
+const cameraChoice = document.querySelector('#camera-choice');
+const cameraPicker = document.querySelector('#camera-picker');
+const errorPanel = document.querySelector('#camera-error');
+const errorTitle = document.querySelector('#camera-error-title');
+const errorHelp = document.querySelector('#camera-error-help');
+const errorDetails = document.querySelector('#camera-error-details');
 let running = false;
+let pending = false;
+let generation = 0;
+let activeAttempt = 0;
+const disposedControllers = new WeakSet();
 
+async function listCameras() {
+  try {
+    const selected = cameraChoice.value;
+    const devices = (await navigator.mediaDevices?.enumerateDevices())?.filter(device => device.kind === 'videoinput') || [];
+    cameraChoice.replaceChildren(new Option('Automatic camera', ''));
+    devices.forEach((device, index) => cameraChoice.add(new Option(device.label || `Camera ${index + 1}`, device.deviceId)));
+    if ([...cameraChoice.options].some(option => option.value === selected)) cameraChoice.value = selected;
+    cameraPicker.hidden = devices.length === 0;
+  } catch (_) { cameraPicker.hidden = true; }
+}
+function releaseCamera() {
+  const system = scene.systems['mindar-image-system'];
+  if (system?.controller && !disposedControllers.has(system.controller)) {
+    disposedControllers.add(system.controller);
+    try { system.controller.stopProcessVideo(); } catch (_) { /* Controller may still be initializing. */ }
+    try { system.controller.dispose(); } catch (_) { /* Already released. */ }
+  }
+  document.querySelectorAll('.em-camera-scene video').forEach(video => {
+    video.pause();
+    XRLearningCamera.release(video.srcObject);
+    video.srcObject = null;
+    video.remove();
+  });
+  const anchor = scene.querySelector('[mindar-image-target]');
+  if (anchor) anchor.object3D.visible = false;
+}
 function stopCamera() {
-  try { scene.systems['mindar-image-system']?.stop(); } catch (_) { /* No camera/controller exists before first start. */ }
-  document.querySelectorAll('video').forEach(video => video.srcObject?.getTracks().forEach(track => track.stop()));
+  generation++;
   running = false;
+  releaseCamera();
   intro.hidden = false;
   stop.hidden = true;
-  start.disabled = false;
-  status.textContent = 'Camera stopped. You can start again when ready.';
+  start.disabled = pending;
+  status.textContent = pending ? 'Camera cancelled. Finishing cleanup...' : 'Camera stopped. You can start again when ready.';
 }
-scene.addEventListener('arReady', async () => {
-  const video = scene.systems['mindar-image-system'].video;
-  if (video) {
-    video.muted = true;
-    try { await video.play(); } catch (_) {
-      stopCamera();
-      status.textContent = 'Camera playback was blocked. Tap Start camera again to allow it.';
-      return;
+function showError(error, phase = 'camera') {
+  stopCamera();
+  const message = XRLearningCamera.explain(error, phase);
+  errorTitle.textContent = message.title;
+  errorHelp.textContent = message.help;
+  // Browser messages are displayed only as text, never injected as HTML.
+  errorDetails.textContent = `${phase} / ${error?.name || 'UnknownError'}: ${error?.message || 'No additional details provided.'}`;
+  errorPanel.hidden = false;
+  status.textContent = message.title;
+}
+function installCameraSource(system) {
+  // MindAR 1.2.5's default camera handler emits only VIDEO_FAIL and discards
+  // the useful DOMException. Retain the SDK controller and supply our camera.
+  system._startVideo = async function () {
+    const attempt = generation;
+    let phase = 'camera';
+    let stream;
+    try {
+      stream = await XRLearningCamera.open(navigator.mediaDevices, cameraChoice.value);
+      if (attempt !== generation) return;
+      const video = document.createElement('video');
+      video.autoplay = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.style.cssText = 'position:absolute;top:0;left:0;z-index:-2';
+      this.video = video;
+      this.container.appendChild(video);
+      const metadata = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Object.assign(new Error('The camera delivered no video frames.'), {name:'NotReadableError'})), 12000);
+        video.addEventListener('loadedmetadata', () => { clearTimeout(timer); resolve(); }, {once:true});
+        video.addEventListener('error', () => { clearTimeout(timer); reject(Object.assign(new Error('Camera video failed.'), {name:'NotReadableError'})); }, {once:true});
+      });
+      video.srcObject = stream;
+      await metadata;
+      if (attempt !== generation) return;
+      video.width = video.videoWidth;
+      video.height = video.videoHeight;
+      try { await video.play(); } catch (error) { throw Object.assign(new Error(error.message), {name:'PlaybackError'}); }
+      listCameras();
+      phase = 'tracking';
+      await this._startAR();
+    } catch (error) {
+      if (attempt === generation) showError(error, phase);
+    } finally {
+      if (attempt !== generation) {
+        XRLearningCamera.release(stream);
+        releaseCamera();
+      }
+      pending = false;
+      start.disabled = false;
     }
-  }
+  };
+}
+scene.addEventListener('arReady', () => {
+  if (!pending || activeAttempt !== generation) { releaseCamera(); return; }
   running = true;
   intro.hidden = true;
   stop.hidden = false;
   status.textContent = 'Point the camera at the exact printed reference image.';
 });
-scene.addEventListener('arError', () => {
-  stopCamera();
-  status.textContent = 'Camera could not start. Check permission, HTTPS, and WebGL support.';
-});
-scene.querySelector('[mindar-image-target]').addEventListener('targetFound', () => { status.textContent = 'Image found. Keep it in view to explore the model.'; });
+scene.addEventListener('arError', event => showError(Object.assign(new Error(event.detail?.message || 'The tracker could not initialize.'), {name:event.detail?.error || 'TrackingError'}), 'tracking'));
+scene.querySelector('[mindar-image-target]').addEventListener('targetFound', () => { if (running) status.textContent = 'Image found. Keep it in view to explore the model.'; });
 scene.querySelector('[mindar-image-target]').addEventListener('targetLost', () => { if (running) status.textContent = 'Find the printed image again. Try even lighting and a steady view.'; });
 scene.querySelector('a-gltf-model').addEventListener('model-error', () => { status.textContent = 'The model could not load. Return to the lesson and try the 3D viewer.'; });
 start.addEventListener('click', async () => {
+  if (pending || running) return;
+  activeAttempt = ++generation;
+  pending = true;
   start.disabled = true;
-  status.textContent = 'Starting camera…';
+  stop.hidden = false;
+  errorPanel.hidden = true;
+  status.textContent = 'Starting camera...';
   try {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('Camera access requires a secure supported browser.'), {name:'CameraUnsupportedError'});
     if (!scene.hasLoaded) await new Promise(resolve => scene.addEventListener('loaded', resolve, {once:true}));
-    await scene.systems['mindar-image-system'].start();
+    if (activeAttempt !== generation) { pending = false; start.disabled = false; return; }
+    const context = scene.renderer?.getContext();
+    if (!context || context.isContextLost()) throw Object.assign(new Error('A WebGL graphics context is not available.'), {name:'WebGLUnavailableError'});
+    const system = scene.systems['mindar-image-system'];
+    installCameraSource(system);
+    system.start();
   } catch (error) {
-    stopCamera();
-    status.textContent = 'Camera could not start. Open in Safari or Chrome and allow camera access.';
+    pending = false;
+    showError(error);
   }
 });
 stop.addEventListener('click', stopCamera);
 window.addEventListener('pagehide', stopCamera);
-document.addEventListener('visibilitychange', () => { if (document.hidden && running) stopCamera(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && (running || pending)) stopCamera(); });
+listCameras();
