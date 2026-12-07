@@ -10,8 +10,21 @@ const launch=document.querySelector('#sp-native-launch');
 const fields=['x','y','z','scale','yaw','tilt'].map(name=>document.querySelector('#sp-'+name));
 let items=[],counter=0,busy=false,readyUntil=0,arReady=false,scene,hitSource,hitPose,arSession;
 const placed=[];
+let availability='checking',supportDetail='Checking this device...',startingAR=false;
+const notice=document.querySelector('#sp-support-notice');
+function notify(title,text,reason=''){notice.dataset.reason=reason;
+  document.querySelector('#sp-notice-title').textContent=title;document.querySelector('#sp-notice-message').textContent=text;
+  if(typeof notice.showModal==='function'){if(!notice.open)notice.showModal();}else window.alert(title+'\n'+text);
+}
+document.querySelector('#sp-notice-close').addEventListener('click',()=>notice.close());
+function setAvailability(state,text){availability=state;supportDetail=text;const banner=document.querySelector('#sp-ar-availability');banner.dataset.state=state;banner.textContent=text;document.querySelector('#sp-device-status').textContent=state==='ready'?'Place separate objects into your real surroundings.':state==='unsupported'?'Your 3D workspace remains available. See device compatibility below.':'Preparing device compatibility checks.';refresh();if(notice.open&&notice.dataset.reason==='checking'&&state!=='checking'){notify(state==='ready'?'Individual AR is ready':'Individual AR is not supported here',text,state);}}
+function unsupportedMessage(){return 'This phone or browser does not support individual-item AR in this website. Use Chrome on a WebXR-capable Android phone with AR services installed. iPhone and iPad Quick Look cannot place multiple independent items in one session.';}
+function launchFailure(error){document.querySelector('#sp-ar-shell').hidden=true;hitSource?.cancel();hitSource=null;hitPose=null;arSession=null;placed.splice(0).forEach(entity=>entity.remove());refreshPlaced();startingAR=false;refresh();
+  if(error?.name==='NotAllowedError'){notify('Camera or AR permission is required','Allow camera and AR access in your browser settings, then try individual AR again.');return;}
+  setAvailability('unsupported','Individual-item AR could not start. Required surface scanning or on-screen AR controls may be unavailable.');notify('Individual AR could not start',supportDetail+' '+unsupportedMessage());
+}
 function message(text){status.textContent=text;}
-function invalidate(){document.querySelector('#sp-native-card').hidden=true;launch.hidden=true;readyUntil=0;native.removeAttribute('src');const quick=document.querySelector('#sp-quick-ar');if(quick)quick.textContent='Place in my space';}
+function invalidate(){document.querySelector('#sp-native-card').hidden=true;launch.hidden=true;readyUntil=0;native.removeAttribute('src');const quick=document.querySelector('#sp-quick-ar');if(quick)quick.textContent='Place individual items in AR';}
 function libraryList(){
   const text=document.querySelector('#sp-search').value.toLowerCase();
   const category=document.querySelector('#sp-filter').value;
@@ -42,8 +55,8 @@ function refresh(){
   if(items.some(item=>item.key===previous))selected.value=previous;
   document.querySelector('#sp-empty').hidden=items.length>0;
   document.querySelector('#sp-count').textContent=`${items.length} / 6 objects`;
-  const quick=document.querySelector('#sp-quick-ar');quick.disabled=!items.length||busy;quick.textContent=busy?'Preparing AR...':readyUntil>Date.now()?'Open real-space AR':'Place in my space';
-  prepare.disabled=!items.length||busy;scan.disabled=!arReady||!items.length||busy;
+  const quick=document.querySelector('#sp-quick-ar');quick.disabled=busy||startingAR;quick.textContent=availability==='checking'?'Check individual AR':'Place individual items in AR';
+  prepare.disabled=!items.length||busy;scan.disabled=busy||startingAR;
   document.querySelector('#sp-clear').disabled=!items.length||busy;
   drawObjectChips();choose();
 }
@@ -90,18 +103,19 @@ prepare.addEventListener('click',async()=>{
     message(native.canActivateAR?'Ready for real-world AR. Tap Place in my space in the preview below. On iPhone, choose the AR tab in Apple Quick Look.':'Arrangement ready for 3D. This device does not currently offer native AR; try Safari on iPhone or Chrome on a supported Android phone.');
   }catch(error){message(error.message);}finally{busy=false;refresh();}
 });
-document.querySelector('#sp-quick-ar').addEventListener('click',()=>{if(readyUntil>Date.now())launch.click();else prepare.click();});
+document.querySelector('#sp-quick-ar').addEventListener('click',()=>scan.click());
 launch.addEventListener('click',()=>{if(Date.now()>readyUntil){invalidate();message('This temporary AR link expired. Prepare the arrangement again.');return;}if(!native.canActivateAR){message('Native AR is not available in this browser. Your 3D arrangement is still available above.');return;}native.activateAR().catch(()=>message('AR could not open. Try Safari on iPhone or Chrome on a supported Android device.'));});
 
 async function setupAR(){
   const device=document.querySelector('#sp-device-status');
   if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false)){
-    device.textContent='Use Prepare arrangement for AR for Apple Quick Look or Android Scene Viewer. This browser does not support on-page surface placement.';return;
+    setAvailability('unsupported',unsupportedMessage());return;
   }
   device.textContent='Preparing on-page AR…';
   const script=document.createElement('script');script.src=root.dataset.aframe;
-  script.onerror=()=>device.textContent='On-page AR could not load. You can still prepare an arrangement for native AR.';
+  script.onerror=()=>setAvailability('unsupported','Individual-item AR could not load. Check your connection and reload this page.');
   script.onload=()=>{
+    if(!window.AFRAME){setAvailability('unsupported','The individual AR engine could not initialize in this browser.');return;}
     document.querySelector('#sp-ar-shell').append(document.querySelector('#sp-ar-template').content.cloneNode(true));
     scene=document.querySelector('#sp-ar-scene');
     const initialize=()=>{
@@ -118,21 +132,25 @@ async function setupAR(){
       });scene.setAttribute('space-hit-placement','');
       scene.renderer.xr.addEventListener('sessionstart',async()=>{
         arSession=scene.renderer.xr.getSession();const current=arSession;
-        try{const viewer=await current.requestReferenceSpace('viewer');const source=await current.requestHitTestSource({space:viewer});if(arSession!==current){source.cancel();return;}hitSource=source;}
-        catch(_){document.querySelector('#sp-ar-guidance').textContent='Surface scanning is unavailable. Exit AR and use the prepared arrangement option.';}
         current.addEventListener('end',()=>{hitSource?.cancel();hitSource=null;hitPose=null;arSession=null;placed.splice(0).forEach(entity=>entity.remove());refreshPlaced();document.querySelector('#sp-ar-shell').hidden=true;document.querySelector('#sp-ar-place').disabled=true;message('AR session ended. Your uploads and page arrangement are unchanged.');},{once:true});
-      });arReady=true;device.textContent='On-page AR is available. Scan a floor or table, then choose and place individual objects.';refresh();
+        if(!current.domOverlayState){current.end().catch(()=>{});arSession=null;launchFailure({name:'NotSupportedError'});return;}
+        try{const viewer=await current.requestReferenceSpace('viewer');const source=await current.requestHitTestSource({space:viewer});if(arSession!==current){source.cancel();return;}hitSource=source;}
+        catch(error){current.end().catch(()=>{});launchFailure(error);return;}
+      });arReady=true;setAvailability('ready','Individual-item AR is available. Scan a surface, then add, move, rotate, and resize separate objects.');
     };
     if(scene.hasLoaded)initialize();else scene.addEventListener('loaded',initialize,{once:true});
   };document.head.append(script);
 }
 scan.addEventListener('click',()=>{
-  if(!arReady||!items.length)return;
+  if(startingAR||busy)return;
+  if(availability==='checking'){notify('Checking individual AR support','The AR engine is still loading. Wait a moment and try again.','checking');return;}
+  if(!arReady||availability!=='ready'){notify('Individual AR is not supported here',supportDetail);return;}
+  if(!library.length){notify('Choose a 3D object first','Upload a private model or select an accessible experience model before starting individual AR.');return;}
   const choice=document.querySelector('#sp-ar-choice');choice.replaceChildren();
   for(const source of library){const option=document.createElement('option');option.value=source.kind+':'+source.id;option.textContent=source.title;choice.append(option);}
-  choice.value=items.find(item=>item.key===selected.value)?.source.kind+':'+items.find(item=>item.key===selected.value)?.source.id;
-  document.querySelector('#sp-ar-shell').hidden=false;scene.resize();scene.renderer.setSize(innerWidth,innerHeight);
-  scene.enterAR().catch(()=>{document.querySelector('#sp-ar-shell').hidden=true;message('AR could not start. Check camera permission or use the prepared-arrangement option.');});
+  const source=items.find(item=>item.key===selected.value)?.source||library[0];choice.value=source.kind+':'+source.id;
+  document.querySelector('#sp-ar-shell').hidden=false;scene.resize();scene.renderer.setSize(innerWidth,innerHeight);startingAR=true;refresh();
+  try{Promise.resolve(scene.enterAR()).catch(launchFailure).finally(()=>{startingAR=false;refresh();});}catch(error){launchFailure(error);}
 });
 document.querySelector('#sp-ar-exit').addEventListener('click',()=>scene?.exitVR());
 document.querySelector('#sp-ar-place').addEventListener('click',()=>{
@@ -213,7 +231,7 @@ document.querySelectorAll('[data-ar-edit]').forEach(button=>button.addEventListe
   if(action==='smaller'||action==='bigger'){const scale=entity.getAttribute('scale');const factor=action==='smaller'?1/1.2:1.2;const size=clamp(scale.x*factor,.01,5);entity.setAttribute('scale',{x:size,y:size,z:size});}
 }));
 
-libraryList();refresh();customElements.whenDefined('model-viewer').then(()=>setupAR()).catch(()=>{document.querySelector('#sp-device-status').textContent='AR is unavailable. You can still use the object library.';});
+libraryList();refresh();customElements.whenDefined('model-viewer').then(()=>setupAR()).catch(()=>setAvailability('unsupported','Individual-item AR could not initialize. Your 3D object library is still available.'));
 
 // A visible SDK AR button follows the same native launch flow as lesson models.
 const nativeFeedback=document.querySelector('#sp-native-feedback');
