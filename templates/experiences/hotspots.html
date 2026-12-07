@@ -1,6 +1,6 @@
 {% extends 'workspace/base.html' %}{% load static %}
 {% block title %}Learning hotspots · {{ lesson.title }}{% endblock %}{% block breadcrumb %}Learning hotspots{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hotspots.css' %}"><script type="module" src="{% static 'vendor/model-viewer/model-viewer.min.js' %}"></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hotspots.css' %}?v=official-1"><script type="module" src="{% static 'vendor/model-viewer/model-viewer.min.js' %}"></script>{% endblock %}
 {% block extra_scripts %}{{ hotspots|json_script:'hotspot-data' }}<script defer src="{% static 'js/hotspot-editor.js' %}"></script>{% endblock %}
 {% block content %}
 <a class="ws-back-link" href="{% url 'experience_assets' lesson.pk %}">← Back to materials &amp; AR</a>

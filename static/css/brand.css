@@ -1,0 +1,27 @@
+/* Official XR Learning palette, sampled from the supplied icon. */
+:root{--brand-indigo:#2a3781;--brand-lime:#aed13b;--brand-midnight:#101426;--brand-surface:#1b2240;--brand-border:#354064;--brand-text:#f3f5fd;--brand-muted:#aeb8d3;--brand-periwinkle:#bcc6ff;--bg:var(--brand-midnight);--panel:var(--brand-surface);--line:var(--brand-border);--ink:var(--brand-text);--muted:var(--brand-muted);--lime:var(--brand-lime);color-scheme:dark}
+body{background-color:var(--brand-midnight);color:var(--brand-text)}
+.brand{display:inline-flex;align-items:center;gap:11px;white-space:nowrap;text-decoration:none;letter-spacing:-.6px}
+.brand .brand-icon,.ws-brand .brand-icon,.student-theme .brand-icon,.em-learner-shell .brand-icon{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;padding:4px;margin:0;background:#fff;border:1px solid #dbe0f5;border-radius:12px;box-sizing:border-box;box-shadow:0 4px 15px #070d2829;letter-spacing:normal}
+.brand-icon img{display:block;width:100%;height:100%;object-fit:contain}
+.brand-wordmark{color:var(--brand-text);font:650 23px/1.2 'Manrope',system-ui,sans-serif;letter-spacing:-.8px}
+.brand-wordmark strong{font-weight:800;color:var(--brand-lime)}
+.brand.small .brand-icon{width:30px;height:30px;min-width:30px;border-radius:8px;padding:3px}.brand.small .brand-wordmark{font-size:15px}
+.ws-brand{padding:0 5px;gap:10px}.ws-brand .brand-icon{width:39px;height:39px;min-width:39px;border-radius:10px}.ws-brand .brand-wordmark{font-size:20px;letter-spacing:-.8px}
+.button.primary,.ws-button.ws-primary,.student-theme .ws-button.ws-primary,.em-public-content .button,.em-ar-button,.em-camera-intro button,#stop-camera{background:var(--brand-lime);color:#172044;border-color:#c5e25e;box-shadow:0 5px 18px #aed13b0b}
+.button.primary:hover,.ws-button.ws-primary:hover,.student-theme .ws-button.ws-primary:hover,.em-public-content .button:hover,.em-ar-button:hover,.em-camera-intro button:hover,#stop-camera:hover{background:#bfdc62;color:#111936;border-color:#d2ec83}
+.button.primary:focus-visible,.ws-button:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #c3d886;outline-offset:4px}
+input[type=checkbox],input[type=radio],progress{accent-color:var(--brand-lime)}
+.ws-body{background:#101426}.ws-sidebar{background:#151b32;border-color:#303a5d}.ws-topbar,.ws-footer{border-color:#303a5d}
+.student-theme{--lime:var(--brand-periwinkle);background:#11172e}.student-theme .ws-sidebar{background:#171e39;border-color:#334168}
+.ws-nav a.active{box-shadow:inset 3px 0 0 var(--brand-lime)}.student-theme .ws-nav a.active{box-shadow:inset 3px 0 0 var(--brand-periwinkle)}
+.em-learner-body,.em-scan-body{background:#11172e}.em-learner-shell>header{border-color:#38466d}
+.eb-phone-brand{display:flex;align-items:center;justify-content:center;width:27px;height:27px;padding:3px;background:#fff;border:1px solid #dce0f3;border-radius:7px;color:transparent}.eb-phone-brand img{width:100%;height:100%;object-fit:contain}
+.em-camera-brand .brand-icon{width:29px;height:29px;min-width:29px;padding:3px;border-radius:8px}.em-camera-brand .brand-wordmark{font-size:15px}.em-camera-brand{gap:8px}.em-camera-header{align-items:center;background:linear-gradient(#10172ff5,transparent)}
+.hp-dot{border-color:#dce4ff;background:#2a3781;color:#f2f5ff}.hp-dot:hover,.hp-dot:focus-visible,.hp-dot[aria-pressed=true],.hp-selected,.em-learner-body .hp-dot[aria-pressed=true]{background:var(--brand-lime);color:#172044}.hp-ar-dots .hp-dot{background:#2a3781;color:#fff}
+.hp-point-buttons button[aria-pressed=true]{background:#c1caff;color:#1b2757}
+.ws-footer-identity{display:inline-flex;align-items:center;gap:9px}.ws-footer-identity>.brand{gap:7px}.ws-footer-identity>.brand .brand-wordmark{font-size:12px}.ws-footer-identity>.brand .brand-icon{width:25px;height:25px;min-width:25px;padding:2px;border-radius:7px}
+.ws-nav a:not(.active),.student-theme .ws-nav a:not(.active){color:#aeb8d3}.ws-lesson-info>p,.ws-section-heading p,.ws-sidebar-note p,.ws-profile small,.student-theme .ws-profile small,.micro,.hero-note,.roadmap-note{color:#9ba8cb}
+footer{flex-wrap:wrap}.ws-footer{gap:12px}
+@media(max-width:600px){.brand .brand-icon{width:37px;height:37px;min-width:37px;padding:3px;border-radius:10px}.brand-wordmark{font-size:20px}.ws-brand .brand-wordmark{font-size:20px}.brand.small .brand-icon{width:28px;height:28px;min-width:28px}.brand.small .brand-wordmark{font-size:14px}.em-camera-brand .brand-icon{width:27px;height:27px;min-width:27px;border-radius:7px}.em-camera-brand .brand-wordmark{font-size:13px}.em-camera-header{gap:10px;padding-left:16px;padding-right:16px}}
+@media(max-width:380px){.em-camera-brand .brand-wordmark{display:none}.brand-wordmark{font-size:18px}}
