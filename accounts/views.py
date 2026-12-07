@@ -45,11 +45,3 @@ def switch_workspace(request):
         return HttpResponseBadRequest("Choose a valid workspace.")
     request.session["active_workspace"] = workspace
     return redirect("dashboard")
-
-
-@login_required
-def student_workspace(request):
-    if request.user.role not in {"student", "both"}:
-        raise PermissionDenied("A student profile is required.")
-    request.session["active_workspace"] = "student"
-    return render(request, "accounts/student_workspace.html", {"active_workspace": "student", "section": "overview"})

@@ -69,9 +69,11 @@ The custom user model is configured before the first migration so it can be exte
 
 The teacher studio is available at `/dashboard/teacher/`, with personal draft counts, a searchable experience library, a studio guide, and draft creation/editing. Drafts store the lesson title, planned QR/image trigger, and explanation. All draft queries and edits are restricted to the signed-in owner.
 
-Accounts with Both roles get a workspace dropdown and explicit Switch workspace button. The selected workspace is remembered during the session. Single-role accounts see their assigned workspace without a switcher; server-side role checks also protect each workspace. Returning users proceed to their workspace after login; Account preferences opens role selection when they want to change it.
+Accounts with Both roles get a workspace dropdown that switches immediately when JavaScript is available, with a submit-button fallback. The selected workspace is remembered during the session. Single-role accounts see their assigned workspace without a switcher; server-side role checks also protect each workspace. Returning users proceed to their workspace after login; Account preferences opens role selection when they want to change it.
 
-The student workspace is separate and currently shows a learner placeholder. Draft authoring does not yet generate QR codes, upload/render models, track images, or publish lessons to learners.
+The student workspace at `/dashboard/student/` has its own blue/teal discovery design, Discover, My learning, and Learner guide navigation. Three clearly labeled built-in practice lessons include concept illustrations, guided reading, and a server-validated knowledge check. Correct answers save completion to the learner's account; progress and completed lessons are private to that user. This practice collection is separate from educators' private drafts. It is illustrated reading, not a live AR/3D viewer.
+
+Draft authoring does not yet generate QR codes, upload/render models, track images, or publish lessons to learners. Teacher-led experiences will connect to the student workspace when publishing and learner access are implemented.
 
 1. Extend teacher draft authoring with validated 3D model and image-target uploads.
 2. Validated GLB/glTF uploads, explanations, and lesson authoring.
