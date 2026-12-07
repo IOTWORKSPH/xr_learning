@@ -8,8 +8,14 @@ from experiences import media_views
 from experiences import hotspots
 from experiences import knowledge
 from experiences import sharing
+from experiences import space
 
 urlpatterns = [
+    path("space/", space.workspace, name="place_in_space"),
+    path("space/items/<uuid:pk>/model.glb", space.item_file, name="space_item_file"),
+    path("space/items/<uuid:pk>/remove/", space.remove_item, name="space_remove"),
+    path("space/prepare/", space.prepare_scene, name="space_prepare"),
+    path("space/scenes/<uuid:pk>/model.glb", space.scene_file, name="space_scene_file"),
     path("health/", health, name="health"),
     path("", views.HomeView.as_view(), name="home"),
     path("accounts/", include("allauth.urls")),

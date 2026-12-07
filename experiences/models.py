@@ -101,3 +101,26 @@ class KnowledgeAttempt(models.Model):
     total = models.PositiveSmallIntegerField()
     answers = models.JSONField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+def space_file_path(instance, filename):
+    return f"spaces/{instance.owner_id}/{uuid.uuid4().hex}.glb"
+
+
+class SpaceItem(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='space_items')
+    title = models.CharField(max_length=150)
+    file = models.FileField(upload_to=space_file_path)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class SpaceScene(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    file = models.FileField(upload_to=space_file_path)
+    sources = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
