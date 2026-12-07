@@ -1,6 +1,8 @@
 import io
 
 import qrcode
+from django.contrib.auth import get_user_model
+from django.core import signing
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
@@ -17,6 +19,7 @@ from .asset_forms import AssetForm
 from .assets import asset_state
 from .models import Experience, ExperienceAsset
 from .views import teacher_required
+from .ar_access import AR_TOKEN_SALT, AR_TOKEN_MAX_AGE, native_model_url
 
 
 def readable_lesson(request, pk):
@@ -160,6 +163,44 @@ def shared_cover(request, pk):
 
 
 @never_cache
+def native_ar_model(request, asset_id):
+    # A Scene Viewer request comes from Android's native app, without cookies.
+    # This capability is issued only in an authorized full lesson, never in a
+    # public preview. Recheck publication, revision, asset and viewer on fetch.
+    try:
+        grant = signing.loads(request.GET.get('token', ''), salt=AR_TOKEN_SALT, max_age=AR_TOKEN_MAX_AGE)
+        if not isinstance(grant, dict) or grant.get('asset') != str(asset_id) or not isinstance(grant.get('viewer'), int):
+            raise Http404('AR link unavailable.')
+    except signing.BadSignature as error:
+        raise Http404('AR link expired. Reopen the lesson.') from error
+    asset = get_object_or_404(ExperienceAsset.objects.select_related('experience'), pk=asset_id, kind='model', active=True)
+    lesson = asset.experience
+    if grant.get('revision') != lesson.updated_at.isoformat() or grant.get('published') != lesson.is_published:
+        raise Http404('AR link changed. Reopen the lesson.')
+    viewer = get_user_model().objects.filter(pk=grant.get('viewer'), is_active=True).first()
+    if not viewer or viewer.role not in {'teacher', 'student', 'both'}:
+        raise Http404('AR link unavailable.')
+    if not lesson.is_published and not (viewer.pk == lesson.educator_id and viewer.role in {'teacher', 'both'}):
+        raise Http404('AR link unavailable.')
+    response = FileResponse(asset.file.open('rb'), content_type='model/gltf-binary', filename='learning-model.glb')
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Referrer-Policy'] = 'no-referrer'
+    # The URL itself carries the expiring grant; no cookie credentials are used.
+    response['Access-Control-Allow-Origin'] = '*'
+    return response
+
+
+@never_cache
+@login_required
+def refresh_ar_source(request, pk):
+    lesson = readable_lesson(request, pk)
+    model = lesson.assets.filter(kind='model', active=True).last()
+    if not model:
+        raise Http404('No AR model available.')
+    return JsonResponse({'url': native_model_url(request, lesson, model), 'max_age': AR_TOKEN_MAX_AGE})
+
+
+@never_cache
 def learner(request, pk, scan=False):
     if not request.user.is_authenticated:
         get_object_or_404(Experience, pk=pk, is_published=True)
@@ -174,4 +215,6 @@ def learner(request, pk, scan=False):
     if scan and (not state['model_asset'] or not state['target_asset']):
         raise Http404('Image AR is not ready for this lesson.')
     return render(request, 'student/image_ar.html' if scan else 'student/experience.html', dict(state, lesson=lesson,
+        ar_model_url=native_model_url(request, lesson, state['model_asset']) if state['model_asset'] and not scan else None,
+        ar_token_max_age=AR_TOKEN_MAX_AGE,
         owner_preview=lesson.educator_id == request.user.pk))

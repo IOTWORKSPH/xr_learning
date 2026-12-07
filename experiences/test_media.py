@@ -12,7 +12,7 @@ from .illustration import breaker_glb
 from .models import Experience, ExperienceAsset
 
 
-class LearningMaterialsTests(TestCase):
+class LearningMaterialsFixtures:
     def setUp(self):
         self.settings_override = override_settings(STORAGES={'default': {'BACKEND':'django.core.files.storage.InMemoryStorage'}, 'staticfiles':{'BACKEND':'django.contrib.staticfiles.storage.StaticFilesStorage'}})
         self.settings_override.enable()
@@ -39,6 +39,8 @@ class LearningMaterialsTests(TestCase):
         self.client.post(self.publish_url, {'reviewed':'yes'})
         self.lesson.refresh_from_db()
 
+
+class LearningMaterialsTests(LearningMaterialsFixtures, TestCase):
     def test_actual_photo_and_self_contained_model_validation(self):
         self.assertTrue(photo_file(ContentFile(self.photo_bytes)).read().startswith(b'\xff\xd8'))
         self.assertEqual(glb_file(ContentFile(breaker_glb())).read(), breaker_glb())
