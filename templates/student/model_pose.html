@@ -1,0 +1,21 @@
+<section class="pose-panel" aria-labelledby="pose-heading">
+  <div class="pose-heading"><div><span>YOUR OBJECT. YOUR PERSPECTIVE.</span><h2 id="pose-heading">Find the perfect angle.</h2></div><span class="pose-badge">3D + AR</span></div>
+  <p>Choose how the object sits before placing it in your space. Your chosen pose travels with the AR model.</p>
+  <div class="pose-presets" aria-label="Object orientation presets">
+    <button type="button" data-pose="0,0,0" aria-pressed="true"><span aria-hidden="true">▯</span>Original</button>
+    <button type="button" data-pose="-90,0,0" aria-pressed="false"><span aria-hidden="true">▱</span>Lay flat</button>
+    <button type="button" data-pose="0,0,90" aria-pressed="false"><span aria-hidden="true">▭</span>Turn sideways</button>
+    <button type="button" data-pose="0,180,0" aria-pressed="false"><span aria-hidden="true">↶</span>Show back</button>
+  </div>
+  <details class="pose-fine"><summary>Fine-tune the angle <span>Tilt · Turn · Roll</span></summary>
+    <div class="pose-fields">
+      <label>Tilt <small>Forward / backward · X</small><input type="number" name="tilt" min="-180" max="180" step="1" value="0" aria-label="Tilt in degrees"></label>
+      <label>Turn <small>Left / right · Y</small><input type="number" name="turn" min="-180" max="180" step="1" value="0" aria-label="Turn in degrees"></label>
+      <label>Roll <small>Sideways · Z</small><input type="number" name="roll" min="-180" max="180" step="1" value="0" aria-label="Roll in degrees"></label>
+    </div>
+    <div class="pose-actions"><button type="button" id="pose-apply">Apply angles <span aria-hidden="true">↗</span></button><button type="button" id="pose-reset">Reset</button></div>
+  </details>
+  <p class="pose-feedback" id="pose-feedback" role="status" aria-live="polite">Original pose · Ready to explore</p>
+  <small>Presets start from the uploaded model’s axes. Use the opposite tilt if needed. AR gestures vary by device; return here to change the pose.</small>
+  <noscript><p>Enable JavaScript to adjust orientation. You can still inspect the original model.</p></noscript>
+</section>

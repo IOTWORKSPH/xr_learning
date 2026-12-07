@@ -184,7 +184,16 @@ def native_ar_model(request, asset_id):
         raise Http404('AR link unavailable.')
     if not lesson.is_published and not (viewer.pk == lesson.educator_id and viewer.role in {'teacher', 'both'}):
         raise Http404('AR link unavailable.')
-    response = FileResponse(asset.file.open('rb'), content_type='model/gltf-binary', filename='learning-model.glb')
+    from .ar_access import oriented_glb
+    pose=grant.get('pose',[0,0,0])
+    if not isinstance(pose,list) or len(pose)!=3 or any(type(v) is not int or not -180<=v<=180 for v in pose):
+        raise Http404('Invalid orientation.')
+    if any(pose):
+        with asset.file.open('rb') as source:
+            stream=io.BytesIO(oriented_glb(source.read(),pose))
+    else:
+        stream=asset.file.open('rb')
+    response = FileResponse(stream, content_type='model/gltf-binary', filename='learning-model.glb')
     response['X-Content-Type-Options'] = 'nosniff'
     response['Referrer-Policy'] = 'no-referrer'
     # The URL itself carries the expiring grant; no cookie credentials are used.
@@ -199,7 +208,13 @@ def refresh_ar_source(request, pk):
     model = lesson.assets.filter(kind='model', active=True).last()
     if not model:
         raise Http404('No AR model available.')
-    return JsonResponse({'url': native_model_url(request, lesson, model), 'max_age': AR_TOKEN_MAX_AGE})
+    from .ar_access import rotation_quaternion
+    try:
+        pose=tuple(int(request.GET.get(axis,'0')) for axis in ('tilt','turn','roll'))
+        if any(not -180<=v<=180 for v in pose):raise ValueError()
+    except ValueError:
+        return JsonResponse({'error':'Use whole angles from -180 to 180.'},status=400)
+    return JsonResponse({'url': native_model_url(request, lesson, model, pose), 'max_age': AR_TOKEN_MAX_AGE, 'quaternion':rotation_quaternion(pose)})
 
 
 @never_cache

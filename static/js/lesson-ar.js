@@ -4,6 +4,11 @@ const surfaceStatus = document.querySelector('#surface-ar-status');
 if (lessonModel && surfaceStatus) {
   const button = lessonModel.querySelector('[slot="ar-button"]');
   let freshUntil = performance.now() + (Number(lessonModel.dataset.arTokenMaxAge) - 120) * 1000;
+  lessonModel.addEventListener('ar-source-renewed', event => {
+    freshUntil = performance.now() + (Number(event.detail.maxAge) - 120) * 1000;
+    retryMessage = false;
+    describe();
+  });
   let refreshing = false;
   let retryMessage = false;
   const describe = () => {
@@ -31,6 +36,7 @@ if (lessonModel && surfaceStatus) {
     event.stopPropagation();
     if (refreshing) return;
     refreshing = true;
+    lessonModel.dataset.arRefreshing = "true";
     retryMessage = false;
     button.disabled = true;
     surfaceStatus.textContent = 'Refreshing your secure AR model link...';
@@ -57,6 +63,7 @@ if (lessonModel && surfaceStatus) {
       surfaceStatus.textContent = `AR link could not refresh. ${error.message}`;
     } finally {
       refreshing = false;
+      lessonModel.dataset.arRefreshing = "false";
       button.disabled = false;
     }
   });
