@@ -4,11 +4,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import ExperienceForm
-from .models import Experience
+from .models import Experience, ExperienceAsset
 from .starters import CIRCUIT_BREAKER
 from .assets import asset_state
 
@@ -38,11 +38,16 @@ def workspace(request, library=False):
         lessons = lessons.filter(trigger_type__in=[trigger, "both"] if trigger in {"qr", "image"} else [trigger])
     else:
         trigger = ""
+    lessons=lessons.prefetch_related(Prefetch('assets',queryset=ExperienceAsset.objects.filter(active=True,kind__in=['model','photo']).order_by('-created_at'),to_attr='cover_assets'))
+    page=Paginator(lessons, 9 if library else 3).get_page(request.GET.get('page'))
+    for lesson in page:
+        lesson.cover_model=next((asset for asset in lesson.cover_assets if asset.kind=='model'),None)
+        lesson.cover_photo=next((asset for asset in lesson.cover_assets if asset.kind=='photo'),None)
     return render(request, "experiences/workspace.html", {
         "active_workspace": "teacher", "section": "lessons" if library else "overview",
         "experience_count": owned.count(), "qr_count": owned.filter(trigger_type__in=["qr", "both"]).count(),
         "image_count": owned.filter(trigger_type__in=["image", "both"]).count(),
-        "page_obj": Paginator(lessons, 9 if library else 3).get_page(request.GET.get("page")),
+        "page_obj": page,
         "query": query, "trigger": trigger,
     })
 
