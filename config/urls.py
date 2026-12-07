@@ -20,6 +20,7 @@ urlpatterns = [
     path("dashboard/teacher/experiences/", experience_views.workspace, {"library": True}, name="teacher_experiences"),
     path("dashboard/teacher/experiences/new/", experience_views.experience_editor, name="experience_create"),
     path("dashboard/teacher/experiences/<uuid:pk>/", experience_views.experience_editor, name="experience_edit"),
+    path("dashboard/teacher/experiences/<uuid:pk>/preview/", experience_views.experience_preview, name="experience_preview"),
     path("dashboard/teacher/guide/", experience_views.guide, name="teacher_guide"),
     path("admin/", admin.site.urls),
 ]

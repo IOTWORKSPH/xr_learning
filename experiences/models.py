@@ -13,6 +13,8 @@ class Experience(models.Model):
     educator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="experiences")
     title = models.CharField(max_length=200)
     explanation = models.TextField(blank=True)
+    learning_goal = models.CharField(max_length=300, blank=True)
+    reflection_question = models.CharField(max_length=300, blank=True)
     trigger_type = models.CharField(max_length=10, choices=TriggerType.choices, default=TriggerType.QR)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

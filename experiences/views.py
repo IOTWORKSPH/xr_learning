@@ -54,9 +54,27 @@ def experience_editor(request, pk=None):
         experience.educator = request.user
         experience.save()
         messages.success(request, "Your experience draft has been saved.")
+        if request.POST.get("action") == "save_exit":
+            return redirect("teacher_experiences")
+        if request.POST.get("action") == "finish":
+            return redirect("experience_preview", pk=experience.pk)
         return redirect("experience_edit", pk=experience.pk)
     return render(request, "experiences/editor.html", {
         "active_workspace": "teacher", "section": "lessons", "form": form, "lesson": lesson,
+        "initial_step": 1 if form.errors.get("title") or form.errors.get("learning_goal") else 2 if form.errors.get("explanation") or form.errors.get("reflection_question") else 3 if form.errors.get("trigger_type") else 1,
+        "starter_examples": {
+            "motor": {"title": "Inside an electric motor", "learning_goal": "Identify the rotor and stator, and describe which part moves.", "explanation": "An electric motor turns electrical energy into movement. The stator stays in place, while the rotor turns inside it. Look for the shaft connected to the rotor and think about how it transfers movement.", "reflection_question": "Which part turns: the rotor or the stator?"},
+            "leaf": {"title": "A closer look at a leaf", "learning_goal": "Recognize the veins of a leaf and describe their role.", "explanation": "A leaf has a network of veins that carries water and other materials. Look at the central vein and the smaller veins branching from it. Compare the pattern with a leaf you can find nearby.", "reflection_question": "What do you notice about the pattern of the veins?"},
+            "tool": {"title": "Get to know a classroom tool", "learning_goal": "Name the main parts of the tool and explain what each part does.", "explanation": "Start by looking at the whole tool. Name its main parts, then explain how each part contributes to its purpose. Add an example of where a learner might encounter it.", "reflection_question": "Which part would you explain first to someone seeing this tool for the first time?"},
+        },
+    })
+
+
+@teacher_required
+def experience_preview(request, pk):
+    lesson = get_object_or_404(Experience, pk=pk, educator=request.user)
+    return render(request, "experiences/preview.html", {
+        "active_workspace": "teacher", "section": "lessons", "lesson": lesson,
     })
 
 

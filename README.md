@@ -67,7 +67,9 @@ The custom user model is configured before the first migration so it can be exte
 
 ## Next implementation stages
 
-The teacher studio is available at `/dashboard/teacher/`, with personal draft counts, a searchable experience library, a studio guide, and draft creation/editing. Drafts store the lesson title, planned QR/image trigger, and explanation. All draft queries and edits are restricted to the signed-in owner.
+The teacher studio is available at `/dashboard/teacher/`, with personal draft counts, a searchable experience library, a studio guide, and guided draft creation/editing. The four-step builder covers lesson basics, learning content, student access, and review. It includes editable starter examples, a writing outline, live text preview, validation that returns to the relevant step, unsaved-change protection, and Save draft & exit. A final Save & preview lesson action opens the owner's private saved preview. With JavaScript disabled, all sections remain available as one form.
+
+Drafts store the title, learning goal, explanation, optional reflection question, and planned QR/image opening method. Reflection questions are prompts, not automatically graded quizzes. All draft queries, edits, and previews are restricted to the signed-in owner. Existing drafts retain their original content and can be extended with the new optional fields.
 
 Accounts with Both roles get a workspace dropdown that switches immediately when JavaScript is available, with a submit-button fallback. The selected workspace is remembered during the session. Single-role accounts see their assigned workspace without a switcher; server-side role checks also protect each workspace. Returning users proceed to their workspace after login; Account preferences opens role selection when they want to change it.
 
