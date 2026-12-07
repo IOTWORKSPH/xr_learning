@@ -11,7 +11,7 @@ const fields=['x','y','z','scale','yaw','tilt'].map(name=>document.querySelector
 let items=[],counter=0,busy=false,readyUntil=0,arReady=false,scene,hitSource,hitPose,arSession;
 const placed=[];
 function message(text){status.textContent=text;}
-function invalidate(){launch.hidden=true;readyUntil=0;native.removeAttribute('src');const quick=document.querySelector('#sp-quick-ar');if(quick)quick.textContent='Place in my space';}
+function invalidate(){document.querySelector('#sp-native-card').hidden=true;launch.hidden=true;readyUntil=0;native.removeAttribute('src');const quick=document.querySelector('#sp-quick-ar');if(quick)quick.textContent='Place in my space';}
 function libraryList(){
   const text=document.querySelector('#sp-search').value.toLowerCase();
   const category=document.querySelector('#sp-filter').value;
@@ -86,8 +86,8 @@ prepare.addEventListener('click',async()=>{
     if(!response.ok||response.redirected)throw Error('The arrangement could not be prepared. Check that its objects are still accessible and try again.');
     const result=await response.json();if(new URL(result.url).origin!==location.origin)throw Error('Invalid AR source.');
     const loaded=new Promise((resolve,reject)=>{const done=()=>{cleanup();resolve();};const fail=()=>{cleanup();reject(Error('The prepared model could not load. Try again.'));};const timer=setTimeout(fail,45000);const cleanup=()=>{clearTimeout(timer);native.removeEventListener('load',done);native.removeEventListener('error',fail);};native.addEventListener('load',done,{once:true});native.addEventListener('error',fail,{once:true});});
-    native.src=result.url;await loaded;readyUntil=Date.now()+(result.max_age-60)*1000;launch.hidden=false;launch.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
-    message(native.canActivateAR?'Ready. Select Place in my space, then move slowly to find a surface.':'Arrangement ready for 3D. This device does not currently offer native AR; try Safari on iPhone or Chrome on a supported Android phone.');
+    native.src=result.url;await loaded;readyUntil=Date.now()+(result.max_age-60)*1000;launch.hidden=false;document.querySelector('#sp-native-card').hidden=false;document.querySelector('#sp-native-card').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+    message(native.canActivateAR?'Ready for real-world AR. Tap Place in my space in the preview below. On iPhone, choose the AR tab in Apple Quick Look.':'Arrangement ready for 3D. This device does not currently offer native AR; try Safari on iPhone or Chrome on a supported Android phone.');
   }catch(error){message(error.message);}finally{busy=false;refresh();}
 });
 document.querySelector('#sp-quick-ar').addEventListener('click',()=>{if(readyUntil>Date.now())launch.click();else prepare.click();});
@@ -214,3 +214,14 @@ document.querySelectorAll('[data-ar-edit]').forEach(button=>button.addEventListe
 }));
 
 libraryList();refresh();customElements.whenDefined('model-viewer').then(()=>setupAR()).catch(()=>{document.querySelector('#sp-device-status').textContent='AR is unavailable. You can still use the object library.';});
+
+// A visible SDK AR button follows the same native launch flow as lesson models.
+const nativeFeedback=document.querySelector('#sp-native-feedback');
+document.querySelector('#sp-native-slot').addEventListener('click',event=>{
+  if(Date.now()>readyUntil){event.preventDefault();event.stopImmediatePropagation();invalidate();message('Prepare your arrangement again to renew its private AR link.');}
+},true);
+native.addEventListener('ar-status',event=>{
+  if(event.detail.status==='failed'){nativeFeedback.textContent='AR could not open. Try Safari on iPhone or Chrome on an AR-supported Android device.';}
+  if(event.detail.status==='not-presenting'){nativeFeedback.textContent='Choose AR in your device viewer to see the live room. Object mode shows only a 3D preview.';}
+});
+document.querySelector('#sp-return-edit').addEventListener('click',()=>{invalidate();preview.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});message('Continue arranging your individual items, then prepare a fresh real-space view.');});
