@@ -11,6 +11,8 @@ from django.views.decorators.http import require_http_methods
 from .models import PracticeProgress
 from .practice import LESSONS
 from experiences.models import Experience
+from experiences.models import KnowledgeAttempt
+from django.db.models import F, Max
 
 
 def student_required(view):
@@ -44,6 +46,8 @@ def workspace(request, library=False):
     context["completed_lessons"] = [lesson for lesson in context["lessons"] if lesson["completed"]]
     published = Experience.objects.filter(is_published=True).select_related('educator').prefetch_related('assets').order_by('-published_at')[:12]
     context['published_lessons'] = [{'lesson': item, 'photo': next((asset for asset in item.assets.all() if asset.active and asset.kind == 'photo'), None)} for item in published]
+    results=KnowledgeAttempt.objects.filter(learner=request.user,revision=F('assessment__revision'),assessment__enabled=True,assessment__experience__is_published=True).values('assessment__experience_id','assessment__experience__title','total').annotate(best=Max('score'),last_taken=Max('created_at')).order_by('-last_taken')[:12]
+    context['teacher_checks']=[dict(lesson_id=row['assessment__experience_id'],title=row['assessment__experience__title'],best=row['best'],total=row['total'],percentage=round(row['best']/row['total']*100)) for row in results if row['total']]
     return render(request, "accounts/student_workspace.html", context)
 
 

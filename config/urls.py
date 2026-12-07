@@ -6,6 +6,7 @@ from .health import health
 from experiences import views as experience_views
 from experiences import media_views
 from experiences import hotspots
+from experiences import knowledge
 
 urlpatterns = [
     path("health/", health, name="health"),
@@ -25,6 +26,8 @@ urlpatterns = [
     path("dashboard/teacher/experiences/<uuid:pk>/preview/", experience_views.experience_preview, name="experience_preview"),
     path("dashboard/teacher/experiences/<uuid:pk>/materials/", media_views.studio, name="experience_assets"),
     path("dashboard/teacher/experiences/<uuid:pk>/hotspots/", hotspots.editor, name="experience_hotspots"),
+    path("dashboard/teacher/experiences/<uuid:pk>/knowledge-check/", knowledge.editor, name="knowledge_editor"),
+    path("learn/<uuid:pk>/check/", knowledge.learner, name="knowledge_check"),
     path("dashboard/teacher/experiences/<uuid:pk>/publish/", media_views.publish, name="experience_publish"),
     path("dashboard/teacher/experiences/<uuid:pk>/remove/<uuid:asset_id>/", media_views.remove_asset, name="experience_remove_asset"),
     path("dashboard/teacher/experiences/<uuid:pk>/qr/", media_views.qr_code, name="experience_qr"),

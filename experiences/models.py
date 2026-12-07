@@ -68,3 +68,36 @@ class ModelHotspot(models.Model):
 
     class Meta:
         ordering = ['order', 'created_at', 'id']
+
+
+class KnowledgeCheck(models.Model):
+    experience = models.OneToOneField(Experience, on_delete=models.CASCADE, related_name='knowledge_check')
+    enabled = models.BooleanField(default=False)
+    revision = models.UUIDField(default=uuid.uuid4, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class CheckQuestion(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    assessment = models.ForeignKey(KnowledgeCheck, on_delete=models.CASCADE, related_name='questions')
+    prompt = models.CharField(max_length=300)
+    choices = models.JSONField()
+    correct_choice = models.PositiveSmallIntegerField()
+    explanation = models.TextField(max_length=1000, blank=True)
+    hint = models.CharField(max_length=300, blank=True)
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'created_at', 'id']
+
+
+class KnowledgeAttempt(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    assessment = models.ForeignKey(KnowledgeCheck, on_delete=models.CASCADE, related_name='attempts')
+    learner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='knowledge_attempts')
+    revision = models.UUIDField()
+    score = models.PositiveSmallIntegerField()
+    total = models.PositiveSmallIntegerField()
+    answers = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)

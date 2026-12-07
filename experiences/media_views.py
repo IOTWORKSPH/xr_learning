@@ -21,6 +21,7 @@ from .models import Experience, ExperienceAsset
 from .views import teacher_required
 from .ar_access import AR_TOKEN_SALT, AR_TOKEN_MAX_AGE, native_model_url
 from .hotspots import hotspot_data
+from .knowledge import lesson_check_context
 
 
 def readable_lesson(request, pk):
@@ -216,6 +217,7 @@ def learner(request, pk, scan=False):
     if scan and (not state['model_asset'] or not state['target_asset']):
         raise Http404('Image AR is not ready for this lesson.')
     return render(request, 'student/image_ar.html' if scan else 'student/experience.html', dict(state, lesson=lesson,
+        knowledge=lesson_check_context(lesson,request.user) if not scan else None,
         hotspots=hotspot_data(state['model_asset']),
         ar_model_url=native_model_url(request, lesson, state['model_asset']) if state['model_asset'] and not scan else None,
         ar_token_max_age=AR_TOKEN_MAX_AGE,

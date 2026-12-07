@@ -20,6 +20,9 @@ def onboarding(request):
         form.save()
         request.session.pop("active_workspace", None)
         lesson = request.session.pop("pending_lesson", None)
+        check_lesson = request.session.pop("pending_check_lesson", None)
+        if check_lesson and request.user.role in {'student', 'teacher', 'both'}:
+            return redirect('knowledge_check',pk=check_lesson)
         if lesson and request.user.role in {'student', 'teacher', 'both'}:
             return redirect('learner_experience', pk=lesson)
         return redirect("dashboard")
