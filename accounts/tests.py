@@ -16,14 +16,15 @@ class AccountFlowTests(TestCase):
         self.assertRedirects(self.client.get('/dashboard/'), '/welcome/')
         self.assertContains(self.client.get('/welcome/'), 'Student &amp; Teacher')
         response = self.client.post('/welcome/', {'role': 'both'})
-        self.assertRedirects(response, '/dashboard/')
+        self.assertRedirects(response, '/dashboard/', fetch_redirect_response=False)
         user.refresh_from_db()
         self.assertEqual(user.role, 'both')
-        self.assertContains(self.client.get('/dashboard/'), 'Your teaching studio')
-        self.assertContains(self.client.get('/dashboard/'), 'Your learning journey')
+        self.assertContains(self.client.get('/dashboard/', follow=True), 'YOUR TEACHING STUDIO')
+        self.assertNotContains(self.client.get('/dashboard/', follow=True), 'YOUR STUDENT WORKSPACE')
         self.client.post('/accounts/logout/')
         response = self.client.post('/accounts/login/', {'login': user.email, 'password': 'A-strong-password-572!'})
-        self.assertRedirects(response, '/welcome/')
+        self.assertRedirects(response, '/welcome/', fetch_redirect_response=False)
+        self.assertContains(self.client.get('/welcome/', follow=True), 'YOUR TEACHING STUDIO')
 
     def test_invalid_registration_and_duplicate_email(self):
         self.assertEqual(self.client.post('/accounts/signup/', {'email': 'bad', 'password1': '123', 'password2': '456'}).status_code, 200)
@@ -43,7 +44,7 @@ class AccountFlowTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.role, 'student')
         self.assertFalse(user.is_staff)
-        self.assertNotContains(self.client.get('/dashboard/'), 'Your teaching studio')
+        self.assertNotContains(self.client.get('/dashboard/', follow=True), 'YOUR TEACHING STUDIO')
 
     def test_google_button_without_credentials(self):
         with self.settings(GOOGLE_OAUTH_ENABLED=False):

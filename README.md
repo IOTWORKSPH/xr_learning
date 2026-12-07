@@ -67,7 +67,13 @@ The custom user model is configured before the first migration so it can be exte
 
 ## Next implementation stages
 
-1. Expand the role-based workspace with lesson management and ownership-based access.
+The teacher studio is available at `/dashboard/teacher/`, with personal draft counts, a searchable experience library, a studio guide, and draft creation/editing. Drafts store the lesson title, planned QR/image trigger, and explanation. All draft queries and edits are restricted to the signed-in owner.
+
+Accounts with Both roles get a workspace dropdown and explicit Switch workspace button. The selected workspace is remembered during the session. Single-role accounts see their assigned workspace without a switcher; server-side role checks also protect each workspace. Returning users proceed to their workspace after login; Account preferences opens role selection when they want to change it.
+
+The student workspace is separate and currently shows a learner placeholder. Draft authoring does not yet generate QR codes, upload/render models, track images, or publish lessons to learners.
+
+1. Extend teacher draft authoring with validated 3D model and image-target uploads.
 2. Validated GLB/glTF uploads, explanations, and lesson authoring.
 3. Publish controls and QR links to a mobile learner viewer. QR scanning opens a URL; it does not itself anchor a model to an object.
 4. Image-target compilation and browser camera tracking to anchor 3D content to teaching materials.
