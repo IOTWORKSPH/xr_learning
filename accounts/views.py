@@ -19,6 +19,9 @@ def onboarding(request):
     if request.method == "POST" and form.is_valid():
         form.save()
         request.session.pop("active_workspace", None)
+        lesson = request.session.pop("pending_lesson", None)
+        if lesson and request.user.role in {'student', 'both'}:
+            return redirect('learner_experience', pk=lesson)
         return redirect("dashboard")
     return render(request, "accounts/onboarding.html", {"form": form})
 

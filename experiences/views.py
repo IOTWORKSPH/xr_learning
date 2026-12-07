@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .forms import ExperienceForm
 from .models import Experience
 from .starters import CIRCUIT_BREAKER
+from .assets import asset_state
 
 
 def teacher_required(view):
@@ -54,6 +55,8 @@ def experience_editor(request, pk=None):
     if request.method == "POST" and form.is_valid():
         experience = form.save(commit=False)
         experience.educator = request.user
+        experience.is_published = False
+        experience.published_at = None
         experience.save()
         messages.success(request, "Your experience draft has been saved.")
         if request.POST.get("action") == "save_exit":
@@ -75,9 +78,9 @@ def experience_editor(request, pk=None):
 @teacher_required
 def experience_preview(request, pk):
     lesson = get_object_or_404(Experience, pk=pk, educator=request.user)
-    return render(request, "experiences/preview.html", {
+    return render(request, "experiences/preview.html", dict(asset_state(lesson), **{
         "active_workspace": "teacher", "section": "lessons", "lesson": lesson,
-    })
+    }))
 
 
 @teacher_required

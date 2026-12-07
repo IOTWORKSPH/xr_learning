@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from .models import PracticeProgress
 from .practice import LESSONS
+from experiences.models import Experience
 
 
 def student_required(view):
@@ -41,6 +42,8 @@ def workspace(request, library=False):
     context = learning_context(request.user)
     context["section"] = "learning" if library else "overview"
     context["completed_lessons"] = [lesson for lesson in context["lessons"] if lesson["completed"]]
+    published = Experience.objects.filter(is_published=True).select_related('educator').prefetch_related('assets').order_by('-published_at')[:12]
+    context['published_lessons'] = [{'lesson': item, 'photo': next((asset for asset in item.assets.all() if asset.active and asset.kind == 'photo'), None)} for item in published]
     return render(request, "accounts/student_workspace.html", context)
 
 

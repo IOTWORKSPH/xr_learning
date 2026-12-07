@@ -63,7 +63,7 @@ static/          Responsive site styles and CSS illustration
 manage.py        Development commands
 ```
 
-The custom user model is configured before the first migration so it can be extended later. Experience records are drafts of lesson metadata; choosing a trigger type does not enable scanning or recognition.
+The custom user model is configured before the first migration so it can be extended later. Experiences begin as private lesson drafts. Choosing a trigger type alone does not enable AR; prepare the required materials and review the lesson before publishing.
 
 ## Next implementation stages
 
@@ -77,16 +77,23 @@ Accounts with Both roles get a workspace dropdown that switches immediately when
 
 The student workspace at `/dashboard/student/` has its own blue/teal discovery design, Discover, My learning, and Learner guide navigation. Three clearly labeled built-in practice lessons include concept illustrations, guided reading, and a server-validated knowledge check. Correct answers save completion to the learner's account; progress and completed lessons are private to that user. This practice collection is separate from educators' private drafts. It is illustrated reading, not a live AR/3D viewer.
 
-Draft authoring does not yet generate QR codes, upload/render models, track images, or publish lessons to learners. Teacher-led experiences will connect to the student workspace when publishing and learner access are implemented.
+## Photos, 3D and image AR
 
-1. Extend teacher draft authoring with validated 3D model and image-target uploads.
-2. Validated GLB/glTF uploads, explanations, and lesson authoring.
-3. Publish controls and QR links to a mobile learner viewer. QR scanning opens a URL; it does not itself anchor a model to an object.
-4. Image-target compilation and browser camera tracking to anchor 3D content to teaching materials.
-5. Annotations, narration, learner interaction, and progress tracking.
-6. Evaluate object recognition separately; recognizing arbitrary tools needs additional technology and testing.
+After saving a lesson, choose **Add photos & AR**. The Materials & AR studio supports:
 
-Browser camera access needs HTTPS on deployed/mobile environments (localhost is a development exception). Test the chosen AR approach on real Android and iOS devices before committing to an SDK. No camera, model rendering, QR generation, or tracking is implemented in this setup.
+- Reference JPEG/JFIF, PNG and WebP photos, normalized to JPEG with EXIF metadata removed (8 MB / 16 megapixels each, five per upload, ten per lesson).
+- Self-contained, uncompressed GLB 2.0 models with embedded materials (20 MB). External asset URLs and unsupported required compression extensions are rejected. These checks are structural limits, not complete Khronos certification or a guarantee of model accuracy.
+- On-device compilation of one reference photo into a MindAR image target. Download and print that exact photo without changing its crop. This recognizes the flat image, not arbitrary angles of a physical object.
+- An owner-only learner preview, rotatable 3D, supported WebXR/Quick Look surface AR, and a separate image-tracking camera view. Browser dependencies are self-hosted under `static/vendor/`; see its attribution file.
+- Explicit review and publishing to signed-in Student/Both users, learner catalog entries, and downloadable QR links. QR opens a lesson URL; it does not anchor a model to an object.
+
+Changing lesson text/materials or removing an asset makes the lesson private again. Unpublishing revokes learner lesson and asset access. Files use authenticated `/learning-assets/<uuid>/` routes; keep direct `/media/` denied in the web server. Current Apache/Nginx configs proxy these authenticated routes without additional aliases. Total upload requests must remain below the web server's 25 MB limit: upload a large model separately from photos. Back up both the shared database and shared media.
+
+The teacher **How-to guides** page at `/dashboard/teacher/guide/` covers photographing objects, sourcing or commissioning models, optional external image-to-3D services, image preparation, publication, device support, and troubleshooting. This app does not automatically reconstruct 3D from photos or send them to an external AI provider. The supplied circuit-breaker illustration generator in `experiences/illustration.py` creates only approximate exterior geometry; dimensions and internal mechanisms are unverified. Review all AI-assisted/approximate assets before teaching.
+
+Camera access requires HTTPS (localhost is a development exception), permission, WebGL and a compatible browser. Real Android/iOS tracking and surface-placement tests remain necessary; desktop rendering and compilation do not prove physical tracking quality. A browser/device without AR can still display the 3D model and reference photos.
+
+Future work includes interactive annotations, narration, learner progress for published lessons, and separately evaluated object recognition.
 
 ## Verify
 

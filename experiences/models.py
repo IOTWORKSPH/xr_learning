@@ -19,9 +19,36 @@ class Experience(models.Model):
     trigger_type = models.CharField(max_length=10, choices=TriggerType.choices, default=TriggerType.QR)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    is_published = models.BooleanField(default=False, db_default=False)
+    published_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self):
         return self.title
+
+
+def asset_path(instance, filename):
+    suffix = filename.rsplit('.', 1)[-1].lower()
+    return f"experiences/{instance.experience_id}/{uuid.uuid4().hex}.{suffix}"
+
+
+class ExperienceAsset(models.Model):
+    class Kind(models.TextChoices):
+        PHOTO = "photo", "Reference photo"
+        MODEL = "model", "3D model"
+        TARGET = "target", "Image tracking data"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    experience = models.ForeignKey(Experience, on_delete=models.CASCADE, related_name="assets")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    file = models.FileField(upload_to=asset_path)
+    label = models.CharField(max_length=150, blank=True)
+    illustrative = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+    source_photo = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
