@@ -3,7 +3,11 @@ AFRAME.registerComponent('lesson-fit', {
     const fit = () => {
       const mesh = this.el.getObject3D('mesh');
       if (!mesh || this.fitted) return;
-      const box = new AFRAME.THREE.Box3().setFromObject(mesh);
+      // MindAR initially hides anchors with a zero world matrix. Measure a detached
+      // copy so that initial invisibility does not collapse the model's bounds.
+      const isolated = mesh.clone();
+      isolated.updateMatrixWorld(true);
+      const box = new AFRAME.THREE.Box3().setFromObject(isolated);
       const size = box.getSize(new AFRAME.THREE.Vector3());
       const center = box.getCenter(new AFRAME.THREE.Vector3());
       mesh.position.sub(center);
