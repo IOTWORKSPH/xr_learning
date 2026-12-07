@@ -42,6 +42,7 @@ install -d -o xrdeploy -g www-data -m 0700 /home/xrdeploy/.ssh
 { printf 'restrict '; cat "$source_dir/xr_learning_actions.pub"; } > /home/xrdeploy/.ssh/authorized_keys
 chown xrdeploy:www-data /home/xrdeploy/.ssh/authorized_keys
 chmod 0600 /home/xrdeploy/.ssh/authorized_keys
+bash "$source_dir/configure-deploy-ssh.sh"
 printf '%s\n' 'xrdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart xr-learning.service' > /etc/sudoers.d/xr-learning
 chmod 0440 /etc/sudoers.d/xr-learning
 visudo -cf /etc/sudoers.d/xr-learning

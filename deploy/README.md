@@ -164,6 +164,8 @@ The pilot environment prints emails to the service console and disables verifica
 
 ## 7. Configure GitHub Actions for this destination
 
+Before enabling deployment, test the dedicated key from local PowerShell: `ssh -i .tmp/xr_learning_actions -o IdentitiesOnly=yes -o BatchMode=yes xrdeploy@ptcsibugay.online "echo SSH_OK"` (adjust the key path for a new server). The original server has `UsePAM no`, which rejects a newly created locked account before checking its key. If SSH logs report `User xrdeploy not allowed because account is locked`, run `sudo bash ~/xr-learning-deploy/configure-deploy-ssh.sh` as the server administrator. Fresh bootstrap runs this automatically. It validates and reloads a user-specific public-key-only SSH policy, then replaces a locked/missing password with an unretained random hash. It does not enable password login or change personal admin authentication.
+
 Under repository **Settings > Secrets and variables > Actions**, add or update:
 
 | Secret | Contents |

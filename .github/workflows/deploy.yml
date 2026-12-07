@@ -41,6 +41,7 @@ jobs:
           bash -n deploy/bootstrap.sh
           bash -n deploy/remote-deploy.sh
           bash -n deploy/web-server.sh
+          bash -n deploy/configure-deploy-ssh.sh
           bash deploy/tests/test-web-server.sh
           python deploy/tests/test-prepare-bundle.py
 
